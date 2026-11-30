@@ -143,11 +143,11 @@ data:
               },
               "disableTextWrap": false,
               "editorMode": "code",
-              "expr": "min by (tested_cluster) (kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"})",
+              "expr": "min by (tested_cluster, mode) (\n  kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"}\n  or\n  label_replace(kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"}, \"mode\", \"e2e\", \"mode\", \"^$\")\n)",
               "fullMetaSearch": false,
               "includeNullMetadata": true,
               "instant": false,
-              "legendFormat": "{{tested_cluster}}",
+              "legendFormat": "{{tested_cluster}} / {{mode}}",
               "range": true,
               "refId": "A",
               "useBackend": false
@@ -254,11 +254,11 @@ data:
               },
               "disableTextWrap": false,
               "editorMode": "code",
-              "expr": "1 - min by (tested_cluster) (\n  last_over_time(\n    kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"}[2m]\n  )\n)",
+              "expr": "1 - min by (tested_cluster, mode) (\n  last_over_time(kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"}[2m])\n  or\n  label_replace(last_over_time(kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"}[2m]), \"mode\", \"e2e\", \"mode\", \"^$\")\n)",
               "fullMetaSearch": false,
               "includeNullMetadata": true,
               "instant": false,
-              "legendFormat": "{{tested_cluster}}",
+              "legendFormat": "{{tested_cluster}} / {{mode}}",
               "range": true,
               "refId": "A",
               "useBackend": false
@@ -328,9 +328,9 @@ data:
               },
               "editorMode": "code",
               "exemplar": false,
-              "expr": "min by (tested_cluster, type) (\n  (\n    time() - kanary_last_push_timestamp{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"}\n  ) / 60\n)",
+              "expr": "min by (tested_cluster, type, mode) (\n  (time() - (\n  kanary_last_push_timestamp{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"}\n  or\n  label_replace(kanary_last_push_timestamp{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"}, \"mode\", \"e2e\", \"mode\", \"^$\")\n)) / 60\n)",
               "instant": false,
-              "legendFormat": "{{tested_cluster}}",
+              "legendFormat": "{{tested_cluster}} / {{type}} / {{mode}}",
               "range": true,
               "refId": "A"
             }
@@ -411,11 +411,11 @@ data:
               "disableTextWrap": false,
               "editorMode": "code",
               "exemplar": false,
-              "expr": "avg by (tested_cluster) (avg_over_time(kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"}[$__range]))",
+              "expr": "avg by (tested_cluster, mode) (\n  avg_over_time(kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"}[$__range])\n  or\n  label_replace(avg_over_time(kanary_up{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"}[$__range]), \"mode\", \"e2e\", \"mode\", \"^$\")\n)",
               "fullMetaSearch": false,
               "includeNullMetadata": true,
               "instant": false,
-              "legendFormat": "{{tested_cluster}}",
+              "legendFormat": "{{tested_cluster}} / {{mode}}",
               "range": true,
               "refId": "A",
               "useBackend": false
@@ -552,12 +552,12 @@ data:
               "disableTextWrap": false,
               "editorMode": "code",
               "exemplar": false,
-              "expr": "floor(\n  (\n    max by (tested_cluster, type, reason, phase) (\n      kanary_error{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"}\n      and (time() - timestamp(kanary_error{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"})) < 120\n    ) > 0\n  )\n  * on (tested_cluster, type) group_left()\n  max by (tested_cluster, type) (\n    kanary_last_push_timestamp{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"}\n  )\n  * 1000\n)",
+              "expr": "floor(\n  (max by (tested_cluster, type, mode, reason, phase) (\n  (kanary_error{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"} and (time() - timestamp(kanary_error{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"})) < 120)\n  or\n  label_replace((kanary_error{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"} and (time() - timestamp(kanary_error{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"})) < 120), \"mode\", \"e2e\", \"mode\", \"^$\")\n) > 0)\n  * on (tested_cluster, type, mode) group_left()\n  max by (tested_cluster, type, mode) (\n  kanary_last_push_timestamp{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"}\n  or\n  label_replace(kanary_last_push_timestamp{tested_cluster=~\"${kanary_clusters}\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"}, \"mode\", \"e2e\", \"mode\", \"^$\")\n)\n  * 1000\n)",
               "format": "table",
               "fullMetaSearch": false,
               "includeNullMetadata": true,
               "instant": true,
-              "legendFormat": "{{tested_cluster}}",
+              "legendFormat": "{{tested_cluster}} / {{mode}}",
               "range": false,
               "refId": "A",
               "useBackend": false
@@ -615,13 +615,14 @@ data:
                 "includeByName": {},
                 "indexByName": {
                   "Time": 0,
-                  "Value": 5,
-                  "phase": 2,
-                  "reason": 3,
                   "tested_cluster": 1,
-                  "type": 4,
-                  "Log start": 6,
-                  "Log end": 7
+                  "mode": 2,
+                  "phase": 3,
+                  "reason": 4,
+                  "type": 5,
+                  "Value": 6,
+                  "Log start": 7,
+                  "Log end": 8
                 },
                 "renameByName": {
                   "Time": "Time",
@@ -633,7 +634,8 @@ data:
                   "reason": "Reason",
                   "tested_cluster": "Cluster",
                   "tested_cluster\\reason": "cluster\\reason",
-                  "type": "Type"
+                  "type": "Type",
+                  "mode": "Mode"
                 }
               }
             }
@@ -670,7 +672,7 @@ data:
             "type": "prometheus",
             "uid": "${kanary_datasource}"
           },
-          "description": "Open the links icon beside the panel title for Sumo logs or the Kanary SOP. Searches use this panel's cluster and the selected dashboard time range; frequency totals do not identify an individual failure time. Select a short time range to limit scanned data. Workload/release searches include konflux-perfscale-4-tenant and managed-konflux-perfscale-tenant. The workload/release errors/fatal link filters both namespaces by severity or error/fatal/panic message text. Reason/phase and test type are not log filters. Managed-release logs can include Jenkins activity.",
+          "description": "Open the links icon beside the panel title for Sumo logs or the Kanary SOP. Searches use this panel's cluster and the selected dashboard time range; frequency totals do not identify an individual failure time. Select a short time range to limit scanned data. Workload/release searches include konflux-perfscale-4-tenant and managed-konflux-perfscale-tenant. The workload/release errors/fatal link filters both namespaces by severity or error/fatal/panic message text. Reason/phase, test type, and mode are not log filters. Managed-release logs can include Jenkins activity.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -770,7 +772,8 @@ data:
               "sort": "none"
             },
             "xTickLabelRotation": 0,
-            "xTickLabelSpacing": 0
+            "xTickLabelSpacing": 0,
+            "xField": "probe"
           },
           "pluginVersion": "11.6.11",
           "repeat": "kanary_clusters",
@@ -784,12 +787,12 @@ data:
               "disableTextWrap": false,
               "editorMode": "code",
               "exemplar": false,
-              "expr": "sum by (type, reason) (\n  count_over_time(\n    kanary_error{tested_cluster=\"$kanary_clusters\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"}[$__range:30m]\n  )\n)",
+              "expr": "label_join(\n  sum by (type, mode, reason) (\n  count_over_time(kanary_error{tested_cluster=\"$kanary_clusters\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"}[$__range:30m])\n  or\n  label_replace(count_over_time(kanary_error{tested_cluster=\"$kanary_clusters\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"}[$__range:30m]), \"mode\", \"e2e\", \"mode\", \"^$\")\n),\n  \"probe\", \" / \", \"type\", \"mode\", \"reason\"\n)",
               "format": "table",
               "fullMetaSearch": false,
               "includeNullMetadata": true,
               "instant": true,
-              "legendFormat": "{{tested_cluster}}",
+              "legendFormat": "{{type}} / {{mode}}",
               "range": false,
               "refId": "A",
               "useBackend": false
@@ -855,7 +858,7 @@ data:
             "type": "prometheus",
             "uid": "${kanary_datasource}"
           },
-          "description": "Open the links icon beside the panel title for Sumo logs or the Kanary SOP. Searches use this panel's cluster and the selected dashboard time range; frequency totals do not identify an individual failure time. Select a short time range to limit scanned data. Workload/release searches include konflux-perfscale-4-tenant and managed-konflux-perfscale-tenant. The workload/release errors/fatal link filters both namespaces by severity or error/fatal/panic message text. Reason/phase and test type are not log filters. Managed-release logs can include Jenkins activity.",
+          "description": "Open the links icon beside the panel title for Sumo logs or the Kanary SOP. Searches use this panel's cluster and the selected dashboard time range; frequency totals do not identify an individual failure time. Select a short time range to limit scanned data. Workload/release searches include konflux-perfscale-4-tenant and managed-konflux-perfscale-tenant. The workload/release errors/fatal link filters both namespaces by severity or error/fatal/panic message text. Reason/phase, test type, and mode are not log filters. Managed-release logs can include Jenkins activity.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -955,7 +958,8 @@ data:
               "sort": "none"
             },
             "xTickLabelRotation": 0,
-            "xTickLabelSpacing": 0
+            "xTickLabelSpacing": 0,
+            "xField": "probe"
           },
           "pluginVersion": "11.6.11",
           "repeat": "kanary_clusters",
@@ -969,12 +973,12 @@ data:
               "disableTextWrap": false,
               "editorMode": "code",
               "exemplar": false,
-              "expr": "sum by (type, phase) (\n  count_over_time(\n    kanary_error{tested_cluster=\"$kanary_clusters\", type=~\"${kanary_type}\", namespace=\"konflux-otel\"}[$__range:30m]\n  )\n)",
+              "expr": "label_join(\n  sum by (type, mode, phase) (\n  count_over_time(kanary_error{tested_cluster=\"$kanary_clusters\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode!=\"\"}[$__range:30m])\n  or\n  label_replace(count_over_time(kanary_error{tested_cluster=\"$kanary_clusters\", type=~\"${kanary_type}\", namespace=\"konflux-otel\", mode=~\"${kanary_mode:raw}\", mode=\"\"}[$__range:30m]), \"mode\", \"e2e\", \"mode\", \"^$\")\n),\n  \"probe\", \" / \", \"type\", \"mode\", \"phase\"\n)",
               "format": "table",
               "fullMetaSearch": false,
               "includeNullMetadata": true,
               "instant": true,
-              "legendFormat": "{{tested_cluster}}",
+              "legendFormat": "{{type}} / {{mode}}",
               "range": false,
               "refId": "A",
               "useBackend": false
@@ -1119,6 +1123,40 @@ data:
             "refresh": 1,
             "regex": "/^rhtap-observatorium-/",
             "type": "datasource"
+          },
+          {
+            "name": "kanary_mode",
+            "label": "Mode",
+            "type": "custom",
+            "query": "e2e : e2e|, simple : simple",
+            "current": {
+              "text": "e2e",
+              "value": "e2e|"
+            },
+            "options": [
+              {
+                "text": "All",
+                "value": "$__all",
+                "selected": false
+              },
+              {
+                "text": "e2e",
+                "value": "e2e|",
+                "selected": true
+              },
+              {
+                "text": "simple",
+                "value": "simple",
+                "selected": false
+              }
+            ],
+            "includeAll": true,
+            "allValue": ".*",
+            "multi": false,
+            "hide": 0,
+            "skipUrlSync": false,
+            "allowCustomValue": false,
+            "description": "Separate simple and e2e probes. Older series without a mode label are treated as e2e."
           },
           {
             "allowCustomValue": false,
