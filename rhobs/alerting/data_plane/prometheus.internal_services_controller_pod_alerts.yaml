@@ -42,28 +42,3 @@ spec:
           internal-services are in a non-ready state for more than 15 minutes.
         alert_routing_key: internal-services
         runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-PodNotReady.md
-
-    - alert: InternalServicesControllerRepeatedRestarts
-      expr: |
-        sum by (source_cluster) (
-          increase(kube_pod_container_status_restarts_total{
-            namespace="internal-services",
-            pod=~".*controller.*|.*manager.*",
-            source_cluster=~"kflux-c-.*"
-          }[10m])
-        ) > 0
-      for: 5m
-      labels:
-        severity: warning
-        component: internal-services
-      annotations:
-        summary: >-
-          InternalRequest controller pods are repeatedly restarting on cluster {{ $labels.source_cluster }}
-        description: >-
-          Controller pods in namespace internal-services on cluster
-          {{ $labels.source_cluster }} have restarted {{ $value }} times in
-          the last 10 minutes. This may indicate resource pressure, configuration
-          errors, or application issues.
-        alert_routing_key: internal-services
-        runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-PodNotReady.md
-        team: release
