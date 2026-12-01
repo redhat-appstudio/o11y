@@ -64,8 +64,8 @@ spec:
             pod=~".*controller.*|.*manager.*"
           }
         ) > 0
-        and on (source_cluster)
-        max by (source_cluster) (
+        and on ()
+        max(
           apiserver_storage_objects{
             resource="internalrequests.appstudio.redhat.com"
           }
@@ -81,8 +81,9 @@ spec:
           No InternalRequest reconciliation events have occurred on cluster
           {{ $labels.source_cluster }} for approximately 30 minutes (15m rate
           window + 15m hold) while controller pods are running and
-          InternalRequest objects exist. This may indicate a controller
-          deadlock, leader election failure, or ETCD connectivity issue.
+          InternalRequest objects exist on data-plane clusters. This may
+          indicate a controller deadlock, leader election failure, or ETCD
+          connectivity issue.
         alert_routing_key: internal-services
         runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/release-service/internal-requests-quota.md
         team: release
