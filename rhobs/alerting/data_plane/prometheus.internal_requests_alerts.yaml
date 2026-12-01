@@ -64,6 +64,12 @@ spec:
             pod=~".*controller.*|.*manager.*"
           }
         ) > 0
+        and on (source_cluster)
+        max by (source_cluster) (
+          apiserver_storage_objects{
+            resource="internalrequests.appstudio.redhat.com"
+          }
+        ) > 0
       for: 15m
       labels:
         severity: warning
