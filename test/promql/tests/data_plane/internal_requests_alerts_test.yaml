@@ -85,15 +85,16 @@ tests:
               team: release
 
   # InternalRequestReconciliationStalled tests
+  # Controller runs on kflux-c-prd-i01 (private cluster), InternalRequests live on data-plane clusters
 
   - name: ReconciliationActiveNoAlert
     interval: 1m
     input_series:
-      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="cluster01"}'
+      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="kflux-c-prd-i01"}'
         values: '0+10x30'
-      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="internal-services-controller-manager-0", source_cluster="cluster01"}'
+      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", source_cluster="kflux-c-prd-i01"}'
         values: '1x30'
-      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="cluster01"}'
+      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="stone-prod-p02"}'
         values: '50x30'
     alert_rule_test:
       - eval_time: 20m
@@ -103,12 +104,11 @@ tests:
   - name: ReconciliationStalledWithRunningPods
     interval: 1m
     input_series:
-      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="cluster01"}'
+      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="kflux-c-prd-i01"}'
         values: '100x35'
-      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="internal-services-controller-manager-0", source_cluster="cluster01"}'
+      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", source_cluster="kflux-c-prd-i01"}'
         values: '1x35'
-      # InternalRequests live on data-plane clusters, not the controller cluster
-      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="data-plane-01"}'
+      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="stone-prod-p02"}'
         values: '50x35'
     alert_rule_test:
       - eval_time: 30m
@@ -116,14 +116,14 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
-              source_cluster: cluster01
+              source_cluster: kflux-c-prd-i01
               component: internal-services
             exp_annotations:
               summary: >-
-                InternalRequest reconciliation has stalled on cluster cluster01
+                InternalRequest reconciliation has stalled on cluster kflux-c-prd-i01
               description: >-
                 No InternalRequest reconciliation events have occurred on cluster
-                cluster01 for approximately 30 minutes (15m rate
+                kflux-c-prd-i01 for approximately 30 minutes (15m rate
                 window + 15m hold) while controller pods are running and
                 InternalRequest objects exist on data-plane clusters. This may
                 indicate a controller deadlock, leader election failure, or ETCD
@@ -135,11 +135,11 @@ tests:
   - name: ReconciliationStalledButPodsDown
     interval: 1m
     input_series:
-      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="cluster01"}'
+      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="kflux-c-prd-i01"}'
         values: '100x35'
-      - series: 'kube_pod_status_phase{phase="Pending", namespace="internal-services", pod="internal-services-controller-manager-0", source_cluster="cluster01"}'
+      - series: 'kube_pod_status_phase{phase="Pending", namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", source_cluster="kflux-c-prd-i01"}'
         values: '1x35'
-      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="cluster01"}'
+      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="stone-prod-p02"}'
         values: '50x35'
     alert_rule_test:
       - eval_time: 30m
@@ -149,11 +149,11 @@ tests:
   - name: ReconciliationResumesBeforeForDuration
     interval: 1m
     input_series:
-      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="cluster01"}'
+      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="kflux-c-prd-i01"}'
         values: '100x10 100+5x20'
-      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="internal-services-controller-manager-0", source_cluster="cluster01"}'
+      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", source_cluster="kflux-c-prd-i01"}'
         values: '1x30'
-      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="cluster01"}'
+      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="stone-prod-p02"}'
         values: '50x30'
     alert_rule_test:
       - eval_time: 25m
@@ -163,11 +163,11 @@ tests:
   - name: HealthyIdleControllerNoObjects
     interval: 1m
     input_series:
-      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="cluster01"}'
+      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="kflux-c-prd-i01"}'
         values: '100x35'
-      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="internal-services-controller-manager-0", source_cluster="cluster01"}'
+      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", source_cluster="kflux-c-prd-i01"}'
         values: '1x35'
-      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="cluster01"}'
+      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="stone-prod-p02"}'
         values: '0x35'
     alert_rule_test:
       - eval_time: 30m
@@ -177,12 +177,11 @@ tests:
   - name: StalledWithPendingWork
     interval: 1m
     input_series:
-      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="cluster01"}'
+      - series: 'controller_runtime_reconcile_total{namespace="internal-services", controller="internalrequest", source_cluster="kflux-c-prd-i01"}'
         values: '100x35'
-      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="internal-services-controller-manager-0", source_cluster="cluster01"}'
+      - series: 'kube_pod_status_phase{phase="Running", namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", source_cluster="kflux-c-prd-i01"}'
         values: '1x35'
-      # InternalRequests live on data-plane clusters, not the controller cluster
-      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="data-plane-01"}'
+      - series: 'apiserver_storage_objects{resource="internalrequests.appstudio.redhat.com", source_cluster="stone-prod-p02"}'
         values: '25x35'
     alert_rule_test:
       - eval_time: 30m
@@ -190,14 +189,14 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
-              source_cluster: cluster01
+              source_cluster: kflux-c-prd-i01
               component: internal-services
             exp_annotations:
               summary: >-
-                InternalRequest reconciliation has stalled on cluster cluster01
+                InternalRequest reconciliation has stalled on cluster kflux-c-prd-i01
               description: >-
                 No InternalRequest reconciliation events have occurred on cluster
-                cluster01 for approximately 30 minutes (15m rate
+                kflux-c-prd-i01 for approximately 30 minutes (15m rate
                 window + 15m hold) while controller pods are running and
                 InternalRequest objects exist on data-plane clusters. This may
                 indicate a controller deadlock, leader election failure, or ETCD
