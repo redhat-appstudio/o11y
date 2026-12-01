@@ -179,7 +179,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sort_desc(\n    topk (10,\n        topk by (exported_namespace) (1, konflux_build_mean_duration_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n    )\n)",
+                  "expr": "sort_desc(\n    topk (10,\n        topk by (exported_namespace) (1, konflux_build_mean_duration_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n    )\n)",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{exported_namespace}} - {{application}} - {{component}}",
@@ -352,7 +352,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sort_desc(\n    topk (10,\n        topk by (exported_namespace) (1, konflux_build_mean_wait_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"} > 0)\n    )\n)",
+                  "expr": "sort_desc(\n    topk (10,\n        topk by (exported_namespace) (1, konflux_build_mean_wait_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"} > 0)\n    )\n)",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{exported_namespace}} - {{application}} - {{component}}",
@@ -468,7 +468,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "avg by (application, component) (konflux_build_mean_duration_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})",
+                  "expr": "avg by (application, component) (konflux_build_mean_duration_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{application}} - {{component}}",
@@ -547,7 +547,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "avg by (application, component) (konflux_build_mean_wait_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})",
+                  "expr": "avg by (application, component) (konflux_build_mean_wait_seconds_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{application}} - {{component}}",
@@ -660,7 +660,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sort_desc(\n    1 > (\n        sum by (source_cluster, exported_namespace) (konflux_build_success_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n        /\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n    ) > 0\n)",
+                  "expr": "sort_desc(\n    1 > (\n        sum by (source_cluster, exported_namespace) (konflux_build_success_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n        /\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n    ) > 0\n)",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{application}} - {{component}}",
@@ -806,7 +806,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sort_desc(\n    (\n        sum by (source_cluster, exported_namespace) (konflux_build_success_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n        / \n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n    ) == 0\n)",
+                  "expr": "sort_desc(\n    (\n        sum by (source_cluster, exported_namespace) (konflux_build_success_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n        / \n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n    ) == 0\n)",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{application}} - {{component}}",
@@ -952,7 +952,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sort_desc(\n    (\n        (\n            sum by (source_cluster, exported_namespace) (konflux_build_failure_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n            or \n            sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"}) * 0\n        )\n        /\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n    ) > 0\n)",
+                  "expr": "sort_desc(\n    (\n        (\n            sum by (source_cluster, exported_namespace) (konflux_build_failure_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n            or \n            sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"}) * 0\n        )\n        /\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n    ) > 0\n)",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{application}} - {{component}}",
@@ -1098,7 +1098,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sort_desc(\n    (\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", event_type=~\"retest-comment|retest-all-comment\"})\n        /\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\"})\n    ) > 0\n)",
+                  "expr": "sort_desc(\n    (\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", event_type=~\"retest-comment|retest-all-comment\", build_type=~\"${build_type}\"})\n        /\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})\n    ) > 0\n)",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{application}} - {{component}}",
@@ -1197,7 +1197,7 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "sum(konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\"})",
+                  "expr": "sum(konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})",
                   "instant": true,
                   "legendFormat": "",
                   "range": false,
@@ -1296,7 +1296,7 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "sum by (exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\"})",
+                  "expr": "sum by (exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"})",
                   "legendFormat": "{{exported_namespace}}",
                   "range": true,
                   "refId": "A"
@@ -1374,7 +1374,7 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "topk(10, sum by (exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\"}))",
+                  "expr": "topk(10, sum by (exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"}))",
                   "instant": true,
                   "legendFormat": "{{exported_namespace}}",
                   "range": false,
@@ -1453,7 +1453,7 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "topk(5, sum by (reason) (konflux_build_failure_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\"}))",
+                  "expr": "topk(5, sum by (reason) (konflux_build_failure_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"}))",
                   "instant": true,
                   "legendFormat": "{{reason}}",
                   "range": false,
@@ -1552,7 +1552,7 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "sum by (exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\"}) / 30",
+                  "expr": "sum by (exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"${Cluster}\", exported_namespace!~\"${omit_tenant}\", build_type=~\"${build_type}\"}) / 30",
                   "legendFormat": "{{exported_namespace}}",
                   "range": true,
                   "refId": "A"
@@ -1572,6 +1572,423 @@ data:
             "w": 24,
             "x": 0,
             "y": 1
+          },
+          "id": 133,
+          "panels": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${Datasource}"
+              },
+              "description": "Share of FBC builds (build_type=\"fbc-builds\") that ended with reason=\"Failed\" over the 30-day window. Failed only, Cancelled excluded (timeouts and validation errors are excluded too). Read together with the volume panel: a high rate on a handful of builds is not a platform signal.",
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "inspect": false
+                  },
+                  "mappings": [],
+                  "max": 1,
+                  "min": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "unit": "percentunit"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Failure Rate"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "basic",
+                          "type": "gauge",
+                          "valueDisplayMode": "color"
+                        }
+                      },
+                      {
+                        "id": "unit",
+                        "value": "percentunit"
+                      },
+                      {
+                        "id": "max",
+                        "value": 1
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "red"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Tenant"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 200
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Cluster"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 150
+                      }
+                    ]
+                  }
+                ]
+              },
+              "gridPos": {
+                "h": 10,
+                "w": 12,
+                "x": 0,
+                "y": 2
+              },
+              "id": 134,
+              "options": {
+                "cellHeight": "sm",
+                "footer": {
+                  "countRows": false,
+                  "fields": "",
+                  "reducer": [
+                    "sum"
+                  ],
+                  "show": false
+                },
+                "showHeader": true,
+                "sortBy": [
+                  {
+                    "desc": true,
+                    "displayName": "Failure Rate"
+                  }
+                ]
+              },
+              "pluginVersion": "11.6.11",
+              "targets": [
+                {
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${Datasource}"
+                  },
+                  "editorMode": "code",
+                  "exemplar": false,
+                  "expr": "sort_desc(\n    (\n        sum by (source_cluster, exported_namespace) (konflux_build_failure_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\", reason=\"Failed\"})\n        or\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\"}) * 0\n    )\n    /\n    sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\"})\n)",
+                  "format": "table",
+                  "instant": true,
+                  "legendFormat": "{{exported_namespace}}",
+                  "range": false,
+                  "refId": "A"
+                }
+              ],
+              "title": "FBC Build Failure Rate by Tenant (30d)",
+              "transformations": [
+                {
+                  "id": "filterFieldsByName",
+                  "options": {
+                    "include": {
+                      "names": [
+                        "source_cluster",
+                        "exported_namespace",
+                        "Value"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "id": "organize",
+                  "options": {
+                    "excludeByName": {},
+                    "includeByName": {},
+                    "indexByName": {
+                      "source_cluster": 0,
+                      "exported_namespace": 1,
+                      "Value": 2
+                    },
+                    "renameByName": {
+                      "exported_namespace": "Tenant",
+                      "source_cluster": "Cluster",
+                      "Value": "Failure Rate"
+                    }
+                  }
+                }
+              ],
+              "type": "table"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${Datasource}"
+              },
+              "description": "FBC builds (build_type=\"fbc-builds\") per tenant over the 30-day window, next to the builds that ended with reason=\"Failed\" and the resulting rate. Failed only, Cancelled excluded. Sorted by volume.",
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "inspect": false
+                  },
+                  "decimals": 0,
+                  "mappings": [],
+                  "min": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "text"
+                      }
+                    ]
+                  },
+                  "unit": "short"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Failure Rate"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "basic",
+                          "type": "gauge",
+                          "valueDisplayMode": "color"
+                        }
+                      },
+                      {
+                        "id": "unit",
+                        "value": "percentunit"
+                      },
+                      {
+                        "id": "max",
+                        "value": 1
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "red"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Tenant"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 200
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Cluster"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 150
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "FBC Builds"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 110
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Failed Builds"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 110
+                      }
+                    ]
+                  }
+                ]
+              },
+              "gridPos": {
+                "h": 10,
+                "w": 12,
+                "x": 12,
+                "y": 2
+              },
+              "id": 135,
+              "options": {
+                "cellHeight": "sm",
+                "footer": {
+                  "countRows": false,
+                  "fields": [
+                    "Value #A",
+                    "Value #B"
+                  ],
+                  "reducer": [
+                    "sum"
+                  ],
+                  "show": true
+                },
+                "showHeader": true,
+                "sortBy": [
+                  {
+                    "desc": true,
+                    "displayName": "FBC Builds"
+                  }
+                ]
+              },
+              "pluginVersion": "11.6.11",
+              "targets": [
+                {
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${Datasource}"
+                  },
+                  "editorMode": "code",
+                  "exemplar": false,
+                  "expr": "sort_desc(\n    sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\"})\n)",
+                  "format": "table",
+                  "instant": true,
+                  "legendFormat": "{{exported_namespace}}",
+                  "range": false,
+                  "refId": "A"
+                },
+                {
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${Datasource}"
+                  },
+                  "editorMode": "code",
+                  "exemplar": false,
+                  "expr": "(\n        sum by (source_cluster, exported_namespace) (konflux_build_failure_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\", reason=\"Failed\"})\n        or\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\"}) * 0\n    )",
+                  "format": "table",
+                  "instant": true,
+                  "legendFormat": "{{exported_namespace}}",
+                  "range": false,
+                  "refId": "B"
+                },
+                {
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${Datasource}"
+                  },
+                  "editorMode": "code",
+                  "exemplar": false,
+                  "expr": "(\n        sum by (source_cluster, exported_namespace) (konflux_build_failure_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\", reason=\"Failed\"})\n        or\n        sum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\"}) * 0\n    )\n/\nsum by (source_cluster, exported_namespace) (konflux_build_total_count_30d{source_cluster=~\"$Cluster\", exported_namespace!~\"${omit_tenant}\", build_type=\"fbc-builds\"})",
+                  "format": "table",
+                  "instant": true,
+                  "legendFormat": "{{exported_namespace}}",
+                  "range": false,
+                  "refId": "C"
+                }
+              ],
+              "title": "FBC Build Volume vs Failures by Tenant (30d)",
+              "transformations": [
+                {
+                  "id": "merge",
+                  "options": {}
+                },
+                {
+                  "id": "filterFieldsByName",
+                  "options": {
+                    "include": {
+                      "names": [
+                        "source_cluster",
+                        "exported_namespace",
+                        "Value #A",
+                        "Value #B",
+                        "Value #C"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "id": "organize",
+                  "options": {
+                    "excludeByName": {},
+                    "includeByName": {},
+                    "indexByName": {
+                      "source_cluster": 0,
+                      "exported_namespace": 1,
+                      "Value #A": 2,
+                      "Value #B": 3,
+                      "Value #C": 4
+                    },
+                    "renameByName": {
+                      "exported_namespace": "Tenant",
+                      "source_cluster": "Cluster",
+                      "Value #A": "FBC Builds",
+                      "Value #B": "Failed Builds",
+                      "Value #C": "Failure Rate"
+                    }
+                  }
+                }
+              ],
+              "type": "table"
+            }
+          ],
+          "title": "FBC builds",
+          "type": "row"
+        },
+        {
+          "collapsed": true,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 2
           },
           "id": 36,
           "panels": [
@@ -3444,7 +3861,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 2
+            "y": 3
           },
           "id": 37,
           "panels": [
@@ -5086,7 +5503,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 3
+            "y": 4
           },
           "id": 118,
           "panels": [
@@ -6612,7 +7029,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 4
+            "y": 5
           },
           "id": 2,
           "panels": [
@@ -7211,6 +7628,36 @@ data:
             },
             "refresh": 1,
             "regex": "",
+            "type": "query"
+          },
+          {
+            "allValue": ".*",
+            "allowCustomValue": false,
+            "current": {
+              "text": "All",
+              "value": [
+                "$__all"
+              ]
+            },
+            "datasource": {
+              "type": "prometheus",
+              "uid": "${Datasource}"
+            },
+            "definition": "label_values(konflux_build_total_count_30d,build_type)",
+            "description": "Build type as classified by kaexporter (konflux_build_* metrics only). Filters the build panels; integration, release and capacity panels ignore it.",
+            "includeAll": true,
+            "label": "Build Type",
+            "multi": true,
+            "name": "build_type",
+            "options": [],
+            "query": {
+              "qryType": 1,
+              "query": "label_values(konflux_build_total_count_30d,build_type)",
+              "refId": "PrometheusVariableQueryEditor-VariableQuery"
+            },
+            "refresh": 1,
+            "regex": "",
+            "sort": 1,
             "type": "query"
           },
           {
