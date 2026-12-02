@@ -132,3 +132,51 @@ tests:
       - eval_time: 14m
         alertname: InternalServicesControllerPodNotReady
         exp_alerts: []
+
+  # ---- InternalServicesControllerRepeatedRestarts tests ----
+
+  - name: ControllerRestartsOnPrivateClusterAlerts
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", container="manager", source_cluster="kflux-c-prd-i01"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InternalServicesControllerRepeatedRestarts
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              source_cluster: kflux-c-prd-i01
+              component: internal-services
+            exp_annotations:
+              summary: >-
+                InternalRequest controller pods are repeatedly restarting on
+                cluster kflux-c-prd-i01
+              description: >-
+                Controller pods in namespace internal-services on cluster
+                kflux-c-prd-i01 have restarted 5 times
+                in the last 5 minutes. This may indicate leader election
+                failures, resource pressure, or application issues.
+              alert_routing_key: internal-services
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-PodNotReady.md
+              team: release
+
+  - name: NoRestartsNoAlert
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", container="manager", source_cluster="kflux-c-prd-i01"}'
+        values: '5x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InternalServicesControllerRepeatedRestarts
+        exp_alerts: []
+
+  - name: RestartsOnDataPlaneClusterNoAlert
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", container="manager", source_cluster="stone-prod-p02"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InternalServicesControllerRepeatedRestarts
+        exp_alerts: []
