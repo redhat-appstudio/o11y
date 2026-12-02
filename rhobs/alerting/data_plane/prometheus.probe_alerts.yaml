@@ -12,7 +12,11 @@ spec:
 
       - alert: ProbeAlert
         expr: |
-          konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs", severity!="high"} != 1
+          count by(instance, job, service, check, target) (
+            count by(instance, job, service, check, target, source_cluster) (
+              konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs", severity!="high"} != 1
+            )
+          )
           and on(instance, job)
           (multicluster_probe_up == 1)
         for: 25m
@@ -24,13 +28,18 @@ spec:
           summary: >-
              Probe alert {{ $labels.job }}.
           description: >-
-             Probe on {{ $labels.source_cluster }} is unable to connect to {{ $labels.instance }} ({{ $labels.job }}) for the last 25 minutes. At least 80% of Konflux clusters successfully connect to {{ $labels.instance }}.
+             {{ $labels.instance }} ({{ $labels.job }}) has been unreachable from Konflux for the last 25 minutes. Currently unreachable from {{ $value | humanize }} cluster{{ if gt $value 1.0 }}s{{ end }} (at least 80% of clusters are healthy).
+          dashboard_url: https://grafana.app-sre.devshift.net/d/er4ndj1yq8upcf/konflux-probes
           alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
           runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/exporters/blackbox/probe-alerts.md
 
       - alert: ProbeAlertHigh
         expr: |
-          konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs", severity="high"} != 1
+          count by(instance, job, service, check, target) (
+            count by(instance, job, service, check, target, source_cluster) (
+              konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs", severity="high"} != 1
+            )
+          )
           and on(instance, job)
           (multicluster_probe_up == 1)
         for: 25m
@@ -38,48 +47,52 @@ spec:
           severity: high
           slo: "false"
         annotations:
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L36
           summary: >-
              Probe alert {{ $labels.job }}.
           description: >-
-             Probe on {{ $labels.source_cluster }} is unable to connect to {{ $labels.instance }} ({{ $labels.job }}) for the last 25 minutes. At least 80% of Konflux clusters successfully connect to {{ $labels.instance }}.
+             {{ $labels.instance }} ({{ $labels.job }}) has been unreachable from Konflux for the last 25 minutes. Currently unreachable from {{ $value | humanize }} cluster{{ if gt $value 1.0 }}s{{ end }} (at least 80% of clusters are healthy).
+          dashboard_url: https://grafana.app-sre.devshift.net/d/er4ndj1yq8upcf/konflux-probes
           alert_routing_key: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
           runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/exporters/blackbox/probe-alerts.md
 
       - alert: MultiClusterProbeAlert
         expr: |
           multicluster_probe_up{
-          check="probe-multicluster",
-          service!~".*-vpn|.*static-host|.*pwvs|quay|api-server|openshift-ui|konflux-ui"
+            check="probe-multicluster",
+            service!~".*-vpn|.*static-host|.*pwvs|quay|api-server|openshift-ui|konflux-ui"
           } != 1
         for: 40m
         labels:
           severity: critical
           slo: "true"
         annotations:
-          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L48
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L59
           summary: >-
              Probe alert {{ $labels.job }} ({{ $labels.instance }}) in multiple clusters.
           description: >-
-             More than 20% of Konflux cluster probes are failing to connect to {{ $labels.instance }} ({{ $labels.job }}) for the last 40 minutes.
+             More than 20% of Konflux cluster probes are unable to connect to {{ $labels.instance }} ({{ $labels.job }}) for the last 40 minutes.
+          dashboard_url: https://grafana.app-sre.devshift.net/d/er4ndj1yq8upcf/konflux-probes
           alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
           runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/exporters/blackbox/probe-alerts.md
 
       - alert: MultiClusterQuayProbeAlert
         expr: |
           multicluster_probe_up{
-          check="probe-multicluster",
-          service="quay"
+            check="probe-multicluster",
+            service="quay"
           } != 1
         for: 20m
         labels:
           severity: critical
           slo: "true"
         annotations:
-          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L67
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L79
           summary: >-
              Quay Probe alert {{ $labels.instance }} in multiple clusters.
           description: >-
              Quay probes from more than 20% of Konflux clusters are unable to connect to {{ $labels.instance }} for the last 20 minutes.
+          dashboard_url: https://grafana.app-sre.devshift.net/d/er4ndj1yq8upcf/konflux-probes
           alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG> <!subteam^S01B3J0AEEL>'
           runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/exporters/blackbox/probe-alerts.md
 
@@ -94,7 +107,7 @@ spec:
           severity: critical
           slo: "true"
         annotations:
-          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L86
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L99
           summary: >-
              Infra S390x Static Host Probe alert {{ $labels.job }}.
           description: >-
@@ -113,7 +126,7 @@ spec:
           severity: critical
           slo: "true"
         annotations:
-          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L106
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L118
           summary: >-
              Infra PPC Static Host Probe alert {{ $labels.job }}.
           description: >-
@@ -132,7 +145,7 @@ spec:
           severity: critical
           slo: "true"
         annotations:
-          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L126
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L137
           summary: >-
              PWVS Probe alert {{ $labels.job }}.
           description: >-
@@ -147,7 +160,7 @@ spec:
           severity: critical
           slo: "true"
         annotations:
-          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L142
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L155
           summary: >-
              OpenShift console probe alert on {{ $labels.source_cluster }}.
           description: >-
