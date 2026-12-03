@@ -161,6 +161,16 @@ tests:
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-InternalServicesControllerRepeatedRestarts.md
               team: release
 
+  - name: SingleRestartDoesNotFireAlert
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="internal-services", pod="controller-manager-7f9b4c5d6-x2k4p", container="manager", source_cluster="kflux-c-prd-i01"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InternalServicesControllerRepeatedRestarts
+        exp_alerts: []
+
   - name: NoRestartsNoAlert
     interval: 1m
     input_series:
