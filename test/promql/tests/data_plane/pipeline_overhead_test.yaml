@@ -32,10 +32,11 @@ tests:
               summary: >-
                 Tekton results is experiencing too many API errors.
               description: >-
-                Tekton results on cluster cluster01 only has an API success rate of 25%.
+                Tekton results on cluster cluster01 only has an API success rate of 33.33%.
               alert_team_handle: <!subteam^S04PYECHCCU>
               team: pipelines
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/pipeline-service/sre/tekton-result-high-errors.md
+
   - interval: 1m
     input_series:
 
@@ -101,6 +102,20 @@ tests:
     alert_rule_test:
       - eval_time: 85m
         alertname: ResultsSuccessRateTooManyErrors
+
+  # Regression test: NotFound traffic must not reduce the API success rate.
+  - interval: 1m
+    input_series:
+
+      - series: 'grpc_server_handled_total{job="tekton-results-api", grpc_service="tekton.results.v1alpha2.CreateResult", grpc_code="OK", source_cluster="cluster01"}'
+        values: '1+80x780'
+      - series: 'grpc_server_handled_total{job="tekton-results-api", grpc_service="tekton.results.v1alpha2.CreateResult", grpc_code="NotFound", source_cluster="cluster01"}'
+        values: '1+200x780'
+
+    alert_rule_test:
+      - eval_time: 85m
+        alertname: ResultsSuccessRateTooManyErrors
+        exp_alerts: []
 
   # ----- PAC Controller Performance / High Overhead ----
   - interval: 1m
