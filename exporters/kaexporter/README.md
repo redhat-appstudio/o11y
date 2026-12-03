@@ -168,7 +168,7 @@ On first boot, the exporter queries **720 hours (30 days)** of historical data t
 
 ## Metrics
 
-All metrics are **Gauges** over a rolling 30-day window of daily aggregated buckets.
+The SLO metrics are **Gauges** over a rolling 30-day window of daily aggregated buckets. The build completion counter described below is the one exception.
 
 ### SLO Metrics (30-day rolling window)
 
@@ -233,6 +233,22 @@ For Releases:
 | `test_type` | Derived from pipeline labels | `ec` (Enterprise Contract), `integration` | integration only |
 | `automated` | `release.appstudio.openshift.io/automated` | `true`, `false` | release only |
 | `tier` | Pinned tier or threshold source | Configured tier name, `custom`, `statistical` | duration SLO breach metrics only |
+
+### Build completion counter
+
+| Metric | Type | Labels |
+|--------|------|--------|
+| `konflux_build_completed_total` | counter | `cluster, namespace, build_type, reason` |
+
+The 30-day gauges cannot answer "how many builds failed in the last 6 hours", because their smallest unit is a UTC calendar day. This counter closes that gap: it supports `increase(konflux_build_completed_total[6h])` and therefore short-window failure-rate alerts.
+
+- `reason` is the `Succeeded` condition reason of the PipelineRun. Successful runs report `Succeeded` (or `Completed` when Tekton skipped tasks); failed runs report the same values as `konflux_build_failure_count_30d`, for example `Failed`, `Cancelled` or `PipelineRunTimeout`.
+- Failure rate over a 6-hour window:
+  `sum by (source_cluster, exported_namespace) (increase(konflux_build_completed_total{build_type="fbc-builds", reason="Failed"}[6h])) / sum by (source_cluster, exported_namespace) (increase(konflux_build_completed_total{build_type="fbc-builds"}[6h]))`
+- The counter deliberately omits `application`, `component` and `event_type`. With them it would add roughly 69,000 series instead of roughly 2,600.
+- Each PipelineRun is counted once. The counter reuses the same `SeenKeys` deduplication map as the 30-day gauges, so the two can never disagree.
+- **Builds that completed before the exporter process started are not counted.** The 30-day cold-start backfill seeds the deduplication map silently. Without this rule every restart would add up to 30 days of history in a single scrape, and `increase()` would read it as a huge spike. A restart therefore loses the builds that completed between the last poll and the restart; the gap is bounded by one collection interval.
+- The counter is monotonic per process lifetime and resets to zero on restart, which is the normal contract for a Prometheus counter. `rate()` and `increase()` handle the reset.
 
 **Self-monitoring**:
 

@@ -69,6 +69,139 @@ func TestBuildRecordObservation(t *testing.T) {
 	}
 }
 
+// ── Build Completion Counter Tests ────────────────────────────────────────────
+
+func counterValue(t *testing.T, c *prometheus.CounterVec, labels ...string) float64 {
+	t.Helper()
+	m := &dto.Metric{}
+	if err := c.WithLabelValues(labels...).Write(m); err != nil {
+		t.Fatalf("write counter %v: %v", labels, err)
+	}
+	return m.GetCounter().GetValue()
+}
+
+func counterSeries(c *prometheus.CounterVec) int {
+	ch := make(chan prometheus.Metric, 256)
+	c.Collect(ch)
+	close(ch)
+	return len(ch)
+}
+
+func TestBuildCompletedTotalCountsOncePerPipelineRun(t *testing.T) {
+	store := NewStore()
+	slo := newBuildSLO30d(nil)
+	slo.countFrom = time.Now().Add(-24 * time.Hour)
+
+	plr := NewPLR().UID("build-once").
+		Times(secondsAgo(900), secondsAgo(890), secondsAgo(600)).
+		Pipeline("docker-build-oci-ta").EventType("push").Succeeded().Build()
+
+	for i := 0; i < 3; i++ {
+		slo.recordObservation(store, "cluster-a", "tenant-x", "app", "comp", plr)
+	}
+
+	assertEqual(t, "series", counterSeries(slo.completedTotal), 1)
+	assertEqual(t, "count",
+		counterValue(t, slo.completedTotal, "cluster-a", "tenant-x", "docker-builds", "Succeeded"), 1.0)
+
+	store.ForEachWindow(metricBuildDuration, func(_ LabelSet, window *MetricWindow) {
+		assertEqual(t, "gauge total", window.ComputeTotalCount(testCutoff()), int64(1))
+	})
+}
+
+func TestBuildCompletedTotalIgnoresStartupBackfill(t *testing.T) {
+	store := NewStore()
+	slo := newBuildSLO30d(nil)
+
+	if elapsed := time.Since(slo.countFrom); elapsed < 0 || elapsed > time.Minute {
+		t.Fatalf("newBuildSLO30d countFrom = %v, want process start time", slo.countFrom)
+	}
+	slo.countFrom = time.Now().Add(-time.Hour)
+
+	for i := 0; i < 50; i++ {
+		old := NewPLR().UID(fmt.Sprintf("backfill-%d", i)).
+			Times(daysAgo(i%25+2), hoursAgo((i%25+2)*24), hoursAgo((i%25+2)*24-1)).
+			Pipeline("fbc-quay-3-16-quay-operator").EventType("push").Succeeded().Build()
+		slo.recordObservation(store, "cluster-a", "tenant-x", "app", "comp", old)
+	}
+
+	assertEqual(t, "series after backfill", counterSeries(slo.completedTotal), 0)
+
+	var backfilled int64
+	store.ForEachWindow(metricBuildDuration, func(_ LabelSet, window *MetricWindow) {
+		backfilled += window.ComputeTotalCount(testCutoff())
+	})
+	assertEqual(t, "gauge total after backfill", backfilled, int64(50))
+
+	fresh := NewPLR().UID("fresh-1").
+		Times(secondsAgo(300), secondsAgo(290), secondsAgo(5)).
+		Pipeline("fbc-quay-3-16-quay-operator").EventType("push").Succeeded().Build()
+	slo.recordObservation(store, "cluster-a", "tenant-x", "app", "comp", fresh)
+
+	assertEqual(t, "series after fresh completion", counterSeries(slo.completedTotal), 1)
+	assertEqual(t, "fresh count",
+		counterValue(t, slo.completedTotal, "cluster-a", "tenant-x", "fbc-builds", "Succeeded"), 1.0)
+}
+
+func TestBuildCompletedTotalLabels(t *testing.T) {
+	store := NewStore()
+	slo := newBuildSLO30d(nil)
+	slo.countFrom = time.Now().Add(-24 * time.Hour)
+
+	plrs := []PipelineRun{
+		NewPLR().UID("fbc-1").Times(secondsAgo(900), secondsAgo(890), secondsAgo(600)).
+			Pipeline("fbc-quay-3-16-quay-operator").EventType("push").Succeeded().Build(),
+		NewPLR().UID("fbc-2").Times(secondsAgo(900), secondsAgo(890), secondsAgo(600)).
+			Pipeline("fbc-v4-17").EventType("pull_request").Succeeded().Build(),
+		NewPLR().UID("op-1").Times(secondsAgo(900), secondsAgo(890), secondsAgo(600)).
+			Pipeline("my-operator").EventType("push").Succeeded().Build(),
+	}
+	apps := []string{"app-a", "app-b", "app-c"}
+	comps := []string{"comp-a", "comp-b", "comp-c"}
+
+	for i, plr := range plrs {
+		slo.recordObservation(store, "cluster-a", "tenant-x", apps[i], comps[i], plr)
+	}
+
+	assertEqual(t, "series", counterSeries(slo.completedTotal), 2)
+	assertEqual(t, "fbc-builds",
+		counterValue(t, slo.completedTotal, "cluster-a", "tenant-x", "fbc-builds", "Succeeded"), 2.0)
+	assertEqual(t, "operator-builds",
+		counterValue(t, slo.completedTotal, "cluster-a", "tenant-x", "operator-builds", "Succeeded"), 1.0)
+}
+
+func TestBuildCompletedTotalSeparatesFailureReasons(t *testing.T) {
+	store := NewStore()
+	slo := newBuildSLO30d(nil)
+	slo.countFrom = time.Now().Add(-24 * time.Hour)
+
+	cases := []struct {
+		uid    string
+		reason string
+	}{
+		{"fbc-failed", "Failed"},
+		{"fbc-cancelled", "Cancelled"},
+		{"fbc-timeout", "PipelineRunTimeout"},
+		{"fbc-noreason", ""},
+	}
+
+	for _, c := range cases {
+		plr := NewPLR().UID(c.uid).
+			Times(secondsAgo(900), secondsAgo(890), secondsAgo(600)).
+			Pipeline("fbc-quay-3-16-quay-operator").EventType("push").
+			Condition("Succeeded", "False", c.reason).Build()
+		slo.recordObservation(store, "cluster-a", "tenant-x", "app", "comp", plr)
+	}
+
+	assertEqual(t, "series", counterSeries(slo.completedTotal), 4)
+	for _, want := range []string{"Failed", "Cancelled", "PipelineRunTimeout", "Unknown"} {
+		assertEqual(t, want,
+			counterValue(t, slo.completedTotal, "cluster-a", "tenant-x", "fbc-builds", want), 1.0)
+	}
+	assertEqual(t, "no Succeeded series",
+		counterValue(t, slo.completedTotal, "cluster-a", "tenant-x", "fbc-builds", "Succeeded"), 0.0)
+}
+
 // ── Integration Metrics Tests ─────────────────────────────────────────────────
 
 func TestIntegrationRecordObservation(t *testing.T) {

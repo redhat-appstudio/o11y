@@ -62,6 +62,34 @@ func TestPLRStatus(t *testing.T) {
 	}
 }
 
+// ── plrCompletionReason Tests ─────────────────────────────────────────────────
+
+func TestPLRCompletionReason(t *testing.T) {
+	tests := []struct {
+		name string
+		plr  PipelineRun
+		want string
+	}{
+		{"succeeded without reason", makePLR("Succeeded", "True", ""), "Succeeded"},
+		{"succeeded with reason", makePLR("Succeeded", "True", "Succeeded"), "Succeeded"},
+		{"completed with skipped tasks", makePLR("Succeeded", "True", "Completed"), "Completed"},
+		{"failed", makePLR("Succeeded", "False", "Failed"), "Failed"},
+		{"cancelled", makePLR("Succeeded", "False", "Cancelled"), "Cancelled"},
+		{"timeout", makePLR("Succeeded", "False", "PipelineRunTimeout"), "PipelineRunTimeout"},
+		{"failed without reason", makePLR("Succeeded", "False", ""), "Unknown"},
+		{"no succeeded condition", PipelineRun{}, "Unknown"},
+		{"other condition only", makePLR("Started", "True", "Running"), "Unknown"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := plrCompletionReason(tt.plr); got != tt.want {
+				t.Errorf("plrCompletionReason() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // ── releaseStatus Tests ───────────────────────────────────────────────────────
 
 func TestReleaseStatus(t *testing.T) {
