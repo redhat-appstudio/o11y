@@ -75,6 +75,22 @@ func plrStatus(plr PipelineRun) (succeeded bool, failureReason string) {
 	return false, "Unknown"
 }
 
+func plrCompletionReason(plr PipelineRun) string {
+	for _, cond := range plr.Status.Conditions {
+		if cond.Type != "Succeeded" {
+			continue
+		}
+		if cond.Reason != "" {
+			return cond.Reason
+		}
+		if cond.Status == "True" {
+			return "Succeeded"
+		}
+		return "Unknown"
+	}
+	return "Unknown"
+}
+
 // isPLRSucceeded checks if a PipelineRun has Succeeded=True condition.
 // Kept for backward compatibility - wraps plrStatus().
 func isPLRSucceeded(plr PipelineRun) bool {
