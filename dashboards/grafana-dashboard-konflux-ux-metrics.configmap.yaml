@@ -7065,7 +7065,7 @@ data:
                 "h": 6,
                 "w": 12,
                 "x": 0,
-                "y": 2487
+                "y": 6
               },
               "id": 4,
               "maxPerRow": 2,
@@ -7101,13 +7101,13 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "kueue_admission_wait_time_seconds_sum{source_cluster=~\"${Cluster}\"} / kueue_admission_wait_time_seconds_count{source_cluster=~\"${Cluster}\"}",
-                  "legendFormat": "{{priority_class}}",
+                  "expr": "kueue_admission_wait_time_seconds_sum{source_cluster=~\"$Cluster\"} / kueue_admission_wait_time_seconds_count{source_cluster=~\"$Cluster\"}",
+                  "legendFormat": "{{source_cluster}} - {{priority_class}}",
                   "range": true,
                   "refId": "A"
                 }
               ],
-              "title": "${Cluster} - Kueue Admission Wait Time Averages by Priority Class",
+              "title": "Kueue Admission Wait Time Averages by Priority Class",
               "type": "bargauge"
             },
             {
@@ -7142,7 +7142,7 @@ data:
                 "h": 6,
                 "w": 12,
                 "x": 12,
-                "y": 2487
+                "y": 6
               },
               "id": 5,
               "maxPerRow": 2,
@@ -7178,13 +7178,13 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "histogram_quantile(0.99, sum(rate(kueue_admission_wait_time_seconds_bucket{source_cluster=~\"${Cluster}\"}[$__range])) by (priority_class, le))",
-                  "legendFormat": "__auto",
+                  "expr": "histogram_quantile(0.99, sum(rate(kueue_admission_wait_time_seconds_bucket{source_cluster=~\"$Cluster\"}[$__range])) by (source_cluster, priority_class, le))",
+                  "legendFormat": "{{source_cluster}} - {{priority_class}}",
                   "range": true,
                   "refId": "A"
                 }
               ],
-              "title": "${Cluster} - Kueue Admission Wait Time P99 by Priority Class",
+              "title": "Kueue Admission Wait Time P99 by Priority Class",
               "type": "bargauge"
             },
             {
@@ -7251,7 +7251,7 @@ data:
                 "h": 7,
                 "w": 24,
                 "x": 0,
-                "y": 2493
+                "y": 12
               },
               "id": 1,
               "maxPerRow": 2,
@@ -7276,13 +7276,13 @@ data:
                     "uid": "${Datasource}"
                   },
                   "editorMode": "code",
-                  "expr": "kueue_admission_wait_time_seconds_sum{source_cluster=~\"${Cluster}\"} / kueue_admission_wait_time_seconds_count{source_cluster=~\"${Cluster}\"}",
-                  "legendFormat": "{{priority_class}}",
+                  "expr": "kueue_admission_wait_time_seconds_sum{source_cluster=~\"$Cluster\"} / kueue_admission_wait_time_seconds_count{source_cluster=~\"$Cluster\"}",
+                  "legendFormat": "{{source_cluster}} - {{priority_class}}",
                   "range": true,
                   "refId": "A"
                 }
               ],
-              "title": "${Cluster} - Kueue Admission Wait Time Averages by Priority Class - Time Chart",
+              "title": "Kueue Admission Wait Time Averages by Priority Class - Time Chart",
               "type": "timeseries"
             },
             {
@@ -7342,6 +7342,18 @@ data:
                   {
                     "matcher": {
                       "id": "byName",
+                      "options": "source_cluster"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 150
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
                       "options": "resource"
                     },
                     "properties": [
@@ -7381,7 +7393,7 @@ data:
                 "h": 7,
                 "w": 24,
                 "x": 0,
-                "y": 2500
+                "y": 19
               },
               "id": 6,
               "maxPerRow": 2,
@@ -7409,7 +7421,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "sort_desc(max by (resource) (kueue_cluster_queue_resource_usage{source_cluster=~\"${Cluster}\"} / kueue_cluster_queue_nominal_quota{source_cluster=~\"${Cluster}\"}))",
+                  "expr": "sort_desc(max by (source_cluster, resource) (kueue_cluster_queue_resource_usage{source_cluster=~\"$Cluster\"} / kueue_cluster_queue_nominal_quota{source_cluster=~\"$Cluster\"}))",
                   "format": "table",
                   "instant": true,
                   "legendFormat": "{{resource}}",
@@ -7423,7 +7435,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": " max by (resource) (kueue_cluster_queue_resource_usage{source_cluster=~\"${Cluster}\"})",
+                  "expr": " max by (source_cluster, resource) (kueue_cluster_queue_resource_usage{source_cluster=~\"$Cluster\"})",
                   "format": "table",
                   "hide": false,
                   "instant": true,
@@ -7438,7 +7450,7 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "max by (resource) (kueue_cluster_queue_nominal_quota{source_cluster=~\"${Cluster}\"})",
+                  "expr": "max by (source_cluster, resource) (kueue_cluster_queue_nominal_quota{source_cluster=~\"$Cluster\"})",
                   "format": "table",
                   "hide": false,
                   "instant": true,
@@ -7447,30 +7459,44 @@ data:
                   "refId": "C"
                 }
               ],
-              "title": "${Cluster} - Kueue Resource Usages",
+              "title": "Kueue Resource Usages",
               "transformations": [
                 {
-                  "id": "joinByField",
+                  "id": "merge",
+                  "options": {}
+                },
+                {
+                  "id": "filterFieldsByName",
                   "options": {
-                    "byField": "resource",
-                    "mode": "inner"
+                    "include": {
+                      "names": [
+                        "source_cluster",
+                        "resource",
+                        "Value #A",
+                        "Value #B",
+                        "Value #C"
+                      ]
+                    }
                   }
                 },
                 {
                   "id": "organize",
                   "options": {
-                    "excludeByName": {
-                      "Time 1": true,
-                      "Time 2": true,
-                      "Time 3": true
-                    },
+                    "excludeByName": {},
                     "includeByName": {},
-                    "indexByName": {},
+                    "indexByName": {
+                      "source_cluster": 0,
+                      "resource": 1,
+                      "Value #A": 2,
+                      "Value #B": 3,
+                      "Value #C": 4
+                    },
                     "renameByName": {
+                      "source_cluster": "Cluster",
+                      "resource": "Resource",
                       "Value #A": "Usage %",
                       "Value #B": "Used",
-                      "Value #C": "Total",
-                      "resource": "Resource"
+                      "Value #C": "Total"
                     }
                   }
                 }
@@ -7542,7 +7568,7 @@ data:
                 "h": 7,
                 "w": 24,
                 "x": 0,
-                "y": 2507
+                "y": 26
               },
               "id": 7,
               "maxPerRow": 2,
@@ -7568,20 +7594,19 @@ data:
                   },
                   "editorMode": "code",
                   "exemplar": false,
-                  "expr": "max by (resource) (kueue_cluster_queue_resource_usage{source_cluster=~\"${Cluster}\"} / kueue_cluster_queue_nominal_quota{source_cluster=~\"${Cluster}\"})",
+                  "expr": "max by (source_cluster, resource) (kueue_cluster_queue_resource_usage{source_cluster=~\"$Cluster\"} / kueue_cluster_queue_nominal_quota{source_cluster=~\"$Cluster\"})",
                   "format": "time_series",
                   "instant": false,
-                  "legendFormat": "{{resource}}",
+                  "legendFormat": "{{source_cluster}} - {{resource}}",
                   "range": true,
                   "refId": "A"
                 }
               ],
-              "title": "${Cluster} - Kueue Resource Usages - Time Chart",
+              "title": "Kueue Resource Usages - Time Chart",
               "type": "timeseries"
             }
           ],
-          "repeat": "Cluster",
-          "title": "Cluster-Level Kueue Metrics - ${Cluster}",
+          "title": "Cluster-Level Kueue Metrics",
           "type": "row"
         }
       ],
