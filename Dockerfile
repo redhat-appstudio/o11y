@@ -19,7 +19,7 @@ RUN mkdir -p /tmp/built_exporters
 # The output binary will be named after its source subdirectory.
 RUN cd exporters && \
     for dir in */; do \
-        if [ -d "$dir" ]; then \
+        if [ -d "$dir" ] && ls "$dir"*.go >/dev/null 2>&1; then \
             exporter_name=$(basename "$dir") && \
             echo "Building exporter: ${exporter_name} from directory ${dir}" && \
             (cd "$dir" && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o "/tmp/built_exporters/${exporter_name}" .) && \
