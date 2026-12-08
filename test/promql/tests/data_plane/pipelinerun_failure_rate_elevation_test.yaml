@@ -4,7 +4,7 @@ rule_files:
   - "prometheus.pipelinerun_failure_rate_elevation_alerts.yaml"
 
 tests:
-  # Test 1: All groups can fire when the available samples meet the conditions.
+  # Test 1: Cancelled PipelineRuns must not affect the failure rate.
   - interval: 1m
     input_series:
       # High volume
@@ -141,6 +141,21 @@ tests:
         values: '0+0.01x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="new-cluster"}'
         values: '0+0.01x140'
+
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts: []
+
+  # Test 4: Cancelled PipelineRuns must not count toward the minimum of 20.
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
+        values: '0+0.1x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
+        values: '0+0.05x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="kflux-ocp-p01"}'
+        values: '0+10x140'
 
     alert_rule_test:
       - eval_time: 140m
