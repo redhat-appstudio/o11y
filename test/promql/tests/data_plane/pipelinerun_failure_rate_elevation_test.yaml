@@ -4,7 +4,7 @@ rule_files:
   - "prometheus.pipelinerun_failure_rate_elevation_alerts.yaml"
 
 tests:
-  # Test 1: Verify different firing times for the volume groups.
+  # Test 1: All groups can fire when the available samples meet the conditions.
   - interval: 1m
     input_series:
       # High volume
@@ -31,7 +31,7 @@ tests:
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="kflux-lw-p01"}'
         values: '0+100x140'
 
-      # Catch-all cluster
+      # Catch-all
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="new-cluster"}'
         values: '0+3x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="new-cluster"}'
@@ -40,24 +40,7 @@ tests:
         values: '0+100x140'
 
     alert_rule_test:
-      # At 50m, only the high-volume group should be firing.
       - eval_time: 50m
-        alertname: PipelineRunFailureRateElevation
-        exp_alerts:
-          - exp_labels:
-              severity: warning
-              component: konflux-pipelines
-              slo: "false"
-              evaluation_window: 30m
-              source_cluster: kflux-ocp-p01
-            exp_annotations:
-              summary: "PipelineRun failure rate is elevated on cluster kflux-ocp-p01"
-              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 20% over the last 30 minutes, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
-              team: konflux-spre
-              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
-
-      # At 140m, all three assigned groups and the catch-all should fire.
-      - eval_time: 140m
         alertname: PipelineRunFailureRateElevation
         exp_alerts:
           - exp_labels:

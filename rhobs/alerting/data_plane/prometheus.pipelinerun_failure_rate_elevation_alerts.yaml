@@ -12,22 +12,20 @@ spec:
         - alert: PipelineRunFailureRateElevation
           expr: |
             (
-              (
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
-                    status="failed"
-                  }[30m])
-                )
-                /
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
-                    status=~"failed|success"
-                  }[30m])
-                )
-              ) > 0.2
-            )
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
+                  status="failed"
+                }[30m])
+              )
+              /
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
+                  status=~"failed|success"
+                }[30m])
+              )
+            ) > 0.2
             and on (source_cluster)
             (
               sum by (source_cluster) (
@@ -36,15 +34,6 @@ spec:
                   status=~"failed|success"
                 }[30m])
               ) >= 20
-            )
-            and on (source_cluster)
-            (
-              count by (source_cluster) (
-                tekton_pipelines_controller_pipelinerun_total{
-                  source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
-                  status=~"failed|success"
-                } offset 30m
-              ) > 0
             )
           for: 15m
           labels:
@@ -64,22 +53,20 @@ spec:
         - alert: PipelineRunFailureRateElevation
           expr: |
             (
-              (
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
-                    status="failed"
-                  }[1h])
-                )
-                /
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
-                    status=~"failed|success"
-                  }[1h])
-                )
-              ) > 0.2
-            )
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
+                  status="failed"
+                }[1h])
+              )
+              /
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
+                  status=~"failed|success"
+                }[1h])
+              )
+            ) > 0.2
             and on (source_cluster)
             (
               sum by (source_cluster) (
@@ -88,15 +75,6 @@ spec:
                   status=~"failed|success"
                 }[1h])
               ) >= 20
-            )
-            and on (source_cluster)
-            (
-              count by (source_cluster) (
-                tekton_pipelines_controller_pipelinerun_total{
-                  source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
-                  status=~"failed|success"
-                } offset 1h
-              ) > 0
             )
           for: 15m
           labels:
@@ -116,22 +94,20 @@ spec:
         - alert: PipelineRunFailureRateElevation
           expr: |
             (
-              (
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
-                    status="failed"
-                  }[2h])
-                )
-                /
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
-                    status=~"failed|success"
-                  }[2h])
-                )
-              ) > 0.2
-            )
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
+                  status="failed"
+                }[2h])
+              )
+              /
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
+                  status=~"failed|success"
+                }[2h])
+              )
+            ) > 0.2
             and on (source_cluster)
             (
               sum by (source_cluster) (
@@ -140,15 +116,6 @@ spec:
                   status=~"failed|success"
                 }[2h])
               ) >= 20
-            )
-            and on (source_cluster)
-            (
-              count by (source_cluster) (
-                tekton_pipelines_controller_pipelinerun_total{
-                  source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
-                  status=~"failed|success"
-                } offset 2h
-              ) > 0
             )
           for: 15m
           labels:
@@ -168,24 +135,22 @@ spec:
         - alert: PipelineRunFailureRateElevation
           expr: |
             (
-              (
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster!="",
-                    source_cluster!~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02|stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01|kflux-lw-p01|kflux-fedora-01)",
-                    status="failed"
-                  }[2h])
-                )
-                /
-                sum by (source_cluster) (
-                  rate(tekton_pipelines_controller_pipelinerun_total{
-                    source_cluster!="",
-                    source_cluster!~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02|stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01|kflux-lw-p01|kflux-fedora-01)",
-                    status=~"failed|success"
-                  }[2h])
-                )
-              ) > 0.2
-            )
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster!="",
+                  source_cluster!~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02|stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01|kflux-lw-p01|kflux-fedora-01)",
+                  status="failed"
+                }[2h])
+              )
+              /
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster!="",
+                  source_cluster!~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02|stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01|kflux-lw-p01|kflux-fedora-01)",
+                  status=~"failed|success"
+                }[2h])
+              )
+            ) > 0.2
             and on (source_cluster)
             (
               sum by (source_cluster) (
@@ -195,16 +160,6 @@ spec:
                   status=~"failed|success"
                 }[2h])
               ) >= 20
-            )
-            and on (source_cluster)
-            (
-              count by (source_cluster) (
-                tekton_pipelines_controller_pipelinerun_total{
-                  source_cluster!="",
-                  source_cluster!~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02|stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01|kflux-lw-p01|kflux-fedora-01)",
-                  status=~"failed|success"
-                } offset 2h
-              ) > 0
             )
           for: 15m
           labels:
