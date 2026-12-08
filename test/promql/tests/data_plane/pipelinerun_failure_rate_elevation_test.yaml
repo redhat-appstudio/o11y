@@ -99,22 +99,18 @@ tests:
         values: '0+3x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
         values: '0+7x140'
-
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="stone-prod-p01"}'
         values: '0+3x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="stone-prod-p01"}'
         values: '0+7x140'
-
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-lw-p01"}'
         values: '0+3x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-lw-p01"}'
         values: '0+7x140'
-
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="new-cluster"}'
         values: '0+3x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="new-cluster"}'
         values: '0+7x140'
-
     alert_rule_test:
       - eval_time: 140m
         alertname: PipelineRunFailureRateElevation
@@ -127,22 +123,18 @@ tests:
         values: '0+0.01x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
         values: '0+0.01x140'
-
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="stone-prod-p01"}'
         values: '0+0.01x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="stone-prod-p01"}'
         values: '0+0.01x140'
-
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-lw-p01"}'
         values: '0+0.01x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-lw-p01"}'
         values: '0+0.01x140'
-
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="new-cluster"}'
         values: '0+0.01x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="new-cluster"}'
         values: '0+0.01x140'
-
     alert_rule_test:
       - eval_time: 140m
         alertname: PipelineRunFailureRateElevation
@@ -157,28 +149,25 @@ tests:
         values: '0+0.05x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="kflux-ocp-p01"}'
         values: '0+10x140'
-
     alert_rule_test:
       - eval_time: 140m
         alertname: PipelineRunFailureRateElevation
         exp_alerts: []
 
-  # Test 5: A mid-series failure spike should trigger the high-volume group
-  # before the low-volume group because the 30m window reacts faster than 2h.
+  # Test 5: A recent failure spike triggers the 30m group but not the 2h group.
+  # The longer window includes the earlier healthy period and stays below 30%.
   - interval: 1m
     input_series:
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
-        values: '0+1x60 66+6x29'
+        values: '0+0.1x110 11.1+9x29'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
-        values: '0+9x60 544+4x29'
-
+        values: '0+9.9x110 1098.9+1x29'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-lw-p01"}'
-        values: '0+1x60 66+6x29'
+        values: '0+0.1x110 11.1+9x29'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-lw-p01"}'
-        values: '0+9x60 544+4x29'
-
+        values: '0+9.9x110 1098.9+1x29'
     alert_rule_test:
-      - eval_time: 90m
+      - eval_time: 140m
         alertname: PipelineRunFailureRateElevation
         exp_alerts:
           - exp_labels:
@@ -201,12 +190,10 @@ tests:
         values: '0+40x20'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
         values: '0+60x20'
-
     alert_rule_test:
       - eval_time: 15m
         alertname: PipelineRunFailureRateElevation
         exp_alerts: []
-
       - eval_time: 16m
         alertname: PipelineRunFailureRateElevation
         exp_alerts:
@@ -222,19 +209,17 @@ tests:
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
 
-  # Test 7: Metrics without a source_cluster label must not enter the catch-all.
+  # Test 7: Series with a missing or empty source_cluster label are excluded.
   - interval: 1m
     input_series:
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed"}'
         values: '0+40x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success"}'
         values: '0+60x140'
-
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster=""}'
         values: '0+40x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster=""}'
         values: '0+60x140'
-
     alert_rule_test:
       - eval_time: 140m
         alertname: PipelineRunFailureRateElevation
