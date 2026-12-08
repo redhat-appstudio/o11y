@@ -52,7 +52,7 @@ tests:
               source_cluster: kflux-ocp-p01
             exp_annotations:
               summary: "PipelineRun failure rate is elevated on cluster kflux-ocp-p01"
-              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
 
@@ -64,7 +64,7 @@ tests:
               source_cluster: stone-prod-p01
             exp_annotations:
               summary: "PipelineRun failure rate is elevated on cluster stone-prod-p01"
-              description: "The PipelineRun failure rate on cluster stone-prod-p01 has exceeded 30% over the last hour, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              description: "The PipelineRun failure rate on cluster stone-prod-p01 has exceeded 30% over the last hour, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
 
@@ -76,7 +76,7 @@ tests:
               source_cluster: kflux-lw-p01
             exp_annotations:
               summary: "PipelineRun failure rate is elevated on cluster kflux-lw-p01"
-              description: "The PipelineRun failure rate on cluster kflux-lw-p01 has exceeded 30% over the last 2 hours, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              description: "The PipelineRun failure rate on cluster kflux-lw-p01 has exceeded 30% over the last 2 hours, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
 
@@ -88,7 +88,7 @@ tests:
               source_cluster: new-cluster
             exp_annotations:
               summary: "PipelineRun failure rate is elevated on cluster new-cluster"
-              description: "The PipelineRun failure rate on cluster new-cluster has exceeded 30% over the last 2 hours, with at least 20 completed PipelineRuns, for at least 15 minutes. This cluster is not explicitly assigned to a volume group. Investigate systemic issues or external dependency failures."
+              description: "The PipelineRun failure rate on cluster new-cluster has exceeded 30% over the last 2 hours, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. This cluster is not explicitly assigned to a volume group. Investigate systemic issues or external dependency failures."
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
 
@@ -140,13 +140,14 @@ tests:
         alertname: PipelineRunFailureRateElevation
         exp_alerts: []
 
-  # Test 4: Cancelled PipelineRuns must not count toward the minimum of 20.
+  # Test 4: Cancelled PipelineRuns do not count toward the minimum of 20.
+  # Failed and successful runs remain below 20; cancelled volume is deliberately high.
   - interval: 1m
     input_series:
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
-        values: '0+0.1x140'
+        values: '0+0.01x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
-        values: '0+0.05x140'
+        values: '0+0.005x140'
       - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="kflux-ocp-p01"}'
         values: '0+10x140'
     alert_rule_test:
@@ -178,7 +179,7 @@ tests:
               source_cluster: kflux-ocp-p01
             exp_annotations:
               summary: "PipelineRun failure rate is elevated on cluster kflux-ocp-p01"
-              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
 
@@ -205,7 +206,7 @@ tests:
               source_cluster: kflux-ocp-p01
             exp_annotations:
               summary: "PipelineRun failure rate is elevated on cluster kflux-ocp-p01"
-              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
 
