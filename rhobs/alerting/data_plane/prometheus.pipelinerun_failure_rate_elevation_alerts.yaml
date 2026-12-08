@@ -6,7 +6,7 @@ metadata:
     tenant: rhtap
 spec:
   groups:
-    - name: pipelinerun.failure.rate
+    - name: pipelinerun.failure.rate.high-volume
       interval: 1m
       rules:
         - alert: PipelineRunFailureRateElevation
@@ -14,18 +14,25 @@ spec:
             (
               sum by (source_cluster) (
                 rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
                   status="failed"
-                }[1h])
+                }[30m])
               )
               /
               sum by (source_cluster) (
-                rate(tekton_pipelines_controller_pipelinerun_total[1h])
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
+                  status=~"failed|success"
+                }[30m])
               )
             ) > 0.2
             and on (source_cluster)
             (
               sum by (source_cluster) (
-                increase(tekton_pipelines_controller_pipelinerun_total[1h])
+                increase(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-ocp-p01|stone-prd-rh01|stone-prod-p02)",
+                  status=~"failed|success"
+                }[30m])
               ) >= 20
             )
           for: 15m
@@ -33,8 +40,91 @@ spec:
             severity: warning
             component: konflux-pipelines
             slo: "false"
+            evaluation_window: 30m
           annotations:
             summary: "PipelineRun failure rate is elevated on cluster {{ $labels.source_cluster }}"
-            description: "The PipelineRun failure rate on cluster {{ $labels.source_cluster }} has exceeded 20% of all PipelineRuns over the last hour, with at least 20 PipelineRuns, for at least 15 minutes. Investigate whether this is caused by a systemic issue, an external dependency failure (e.g. Quay or GitHub rate limiting), or user-caused failures."
+            description: "The PipelineRun failure rate on cluster {{ $labels.source_cluster }} has exceeded 20% over the last 30 minutes, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
+            team: konflux-spre
+            alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+    - name: pipelinerun.failure.rate.medium-volume
+      interval: 1m
+      rules:
+        - alert: PipelineRunFailureRateElevation
+          expr: |
+            (
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
+                  status="failed"
+                }[1h])
+              )
+              /
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
+                  status=~"failed|success"
+                }[1h])
+              )
+            ) > 0.2
+            and on (source_cluster)
+            (
+              sum by (source_cluster) (
+                increase(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(stone-prod-p01|kflux-prd-rh02|kflux-prd-rh03|kflux-rhel-p01|kflux-osp-p01)",
+                  status=~"failed|success"
+                }[1h])
+              ) >= 20
+            )
+          for: 15m
+          labels:
+            severity: warning
+            component: konflux-pipelines
+            slo: "false"
+            evaluation_window: 1h
+          annotations:
+            summary: "PipelineRun failure rate is elevated on cluster {{ $labels.source_cluster }}"
+            description: "The PipelineRun failure rate on cluster {{ $labels.source_cluster }} has exceeded 20% over the last hour, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
+            team: konflux-spre
+            alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+    - name: pipelinerun.failure.rate.low-volume
+      interval: 1m
+      rules:
+        - alert: PipelineRunFailureRateElevation
+          expr: |
+            (
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
+                  status="failed"
+                }[2h])
+              )
+              /
+              sum by (source_cluster) (
+                rate(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
+                  status=~"failed|success"
+                }[2h])
+              )
+            ) > 0.2
+            and on (source_cluster)
+            (
+              sum by (source_cluster) (
+                increase(tekton_pipelines_controller_pipelinerun_total{
+                  source_cluster=~"(kflux-lw-p01|kflux-fedora-01)",
+                  status=~"failed|success"
+                }[2h])
+              ) >= 20
+            )
+          for: 15m
+          labels:
+            severity: warning
+            component: konflux-pipelines
+            slo: "false"
+            evaluation_window: 2h
+          annotations:
+            summary: "PipelineRun failure rate is elevated on cluster {{ $labels.source_cluster }}"
+            description: "The PipelineRun failure rate on cluster {{ $labels.source_cluster }} has exceeded 20% over the last 2 hours, with at least 20 completed PipelineRuns, for at least 15 minutes. Investigate systemic issues or external dependency failures."
             team: konflux-spre
             alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
