@@ -1,0 +1,418 @@
+evaluation_interval: 15m
+
+rule_files:
+  - "prometheus.release_high_failure_rate_alerts.yaml"
+
+tests:
+  - name: KonfluxReleaseHighFailureRateImmediatelyBadClusterFiresOnceHoldElapses
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+6x40
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+4x40
+    alert_rule_test:
+    - eval_time: 3h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-a
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-a
+          description: The failure rate of validated releases on cluster test-cluster-a has exceeded 30% over the last 24 hours,
+            with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies, or
+            tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
+  - name: KonfluxReleaseHighFailureRateBelowThresholdNeverFires
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+9x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+1x100
+    alert_rule_test:
+    - eval_time: 24h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateExactlyAtThresholdDoesNotFire
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+7x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+3x100
+    alert_rule_test:
+    - eval_time: 24h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateInsufficientVolumeSuppressesAlert
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+0.2x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+0.2x100
+    alert_rule_test:
+    - eval_time: 24h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateVolumeBoundary49NeverFires
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: '0x100'
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+1x49 49x51
+    promql_expr_test:
+    - expr: sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h]))
+      eval_time: 12h15m
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 49
+    - expr: sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h])) < bool 50
+      eval_time: 24h
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 1
+    - expr: ALERTS{alertname="KonfluxReleaseHighFailureRate", alertstate="pending"}
+      eval_time: 12h15m
+      exp_samples: []
+    alert_rule_test:
+    - eval_time: 12h15m
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 24h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateVolumeBoundary50FiresAfterHold
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: '0x100'
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+1x100
+    promql_expr_test:
+    - expr: sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h]))
+      eval_time: 12h15m
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 49
+    - expr: sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h]))
+      eval_time: 12h30m
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 50
+    - expr: sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h]))
+      eval_time: 12h45m
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 51
+    - expr: ALERTS{alertname="KonfluxReleaseHighFailureRate", alertstate="pending"}
+      eval_time: 12h15m
+      exp_samples: []
+    - expr: ALERTS{alertname="KonfluxReleaseHighFailureRate", alertstate="pending"}
+      eval_time: 12h30m
+      exp_samples:
+      - labels: ALERTS{alertname="KonfluxReleaseHighFailureRate", alertstate="pending", component="konflux-release", severity="warning",
+          slo="false", source_cluster="test-cluster-a"}
+        value: 1
+    alert_rule_test:
+    - eval_time: 12h15m
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 12h30m
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 13h15m
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 13h30m
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-a
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-a
+          description: The failure rate of validated releases on cluster test-cluster-a has exceeded 30% over the last 24 hours,
+            with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies, or
+            tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
+  - name: KonfluxReleaseHighFailureRateZeroVolumeNeverFires
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: '0x100'
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: '0x100'
+    alert_rule_test:
+    - eval_time: 24h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateMissingMetricNeverFires
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="other-cluster", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+9x100
+    alert_rule_test:
+    - eval_time: 24h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateFlatCounterStopsFiring
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+6x20 120x200
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+4x20 80x200
+    promql_expr_test:
+    - expr: release_total{source_cluster="test-cluster-a", release_reason="Succeeded"}
+      eval_time: 40h
+      exp_samples:
+      - labels: '{__name__="release_total", source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}'
+        value: 120
+    alert_rule_test:
+    - eval_time: 4h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-a
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-a
+          description: The failure rate of validated releases on cluster test-cluster-a has exceeded 30% over the last 24 hours,
+            with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies, or
+            tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
+    - eval_time: 30h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateMissingSamplesStopsFiring
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-b", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+6x20
+    - series: release_total{source_cluster="test-cluster-b", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+4x20
+    promql_expr_test:
+    - expr: release_total{source_cluster="test-cluster-b"}
+      eval_time: 5h
+      exp_samples:
+      - labels: '{__name__="release_total", source_cluster="test-cluster-b", validation_reason="Succeeded", release_reason="Succeeded"}'
+        value: 120
+      - labels: '{__name__="release_total", source_cluster="test-cluster-b", validation_reason="Succeeded", release_reason="Failed"}'
+        value: 80
+    - expr: release_total{source_cluster="test-cluster-b"}
+      eval_time: 5h10m
+      exp_samples: []
+    alert_rule_test:
+    - eval_time: 4h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-b
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-b
+          description: The failure rate of validated releases on cluster test-cluster-b has exceeded 30% over the last 24 hours,
+            with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies, or
+            tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
+    - eval_time: 30h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateValidationRejectedReleasesExcluded
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+9x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+1x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Failed", release_reason="Failed"}
+      values: 0+50x100
+    alert_rule_test:
+    - eval_time: 24h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateValidationRejectedReleasesDoNotDilute
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+6x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+4x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Failed", release_reason="Failed"}
+      values: 0+50x100
+    alert_rule_test:
+    - eval_time: 4h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-a
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-a
+          description: The failure rate of validated releases on cluster test-cluster-a has exceeded 30% over the last 24 hours,
+            with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies, or
+            tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
+  - name: KonfluxReleaseHighFailureRateBaselineThenSustainedElevationFires
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+9x192 1728+5x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+1x192 192+5x100
+    alert_rule_test:
+    - eval_time: 60h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 61h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 62h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-a
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-a
+          description: The failure rate of validated releases on cluster test-cluster-a has exceeded 30% over the last 24 hours,
+            with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies, or
+            tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
+  - name: KonfluxReleaseHighFailureRateRecoversBeforeHoldCompletesNeverFires
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0 50 100 150 200 200 200 200 10200 10200 10200
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0 5 10 15 20 120 220 320 320 320 320
+    promql_expr_test:
+    - expr: (sum by (source_cluster) (increase(release_total{validation_reason="Succeeded", release_reason="Failed"}[24h]))
+        / on (source_cluster) sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h])))
+      eval_time: 1h
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 0.09090909090909091
+    - expr: (sum by (source_cluster) (increase(release_total{validation_reason="Succeeded", release_reason="Failed"}[24h]))
+        / on (source_cluster) sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h])))
+      eval_time: 1h15m
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 0.375
+    - expr: (sum by (source_cluster) (increase(release_total{validation_reason="Succeeded", release_reason="Failed"}[24h]))
+        / on (source_cluster) sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h])))
+      eval_time: 1h45m
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 0.6153846153846154
+    - expr: (sum by (source_cluster) (increase(release_total{validation_reason="Succeeded", release_reason="Failed"}[24h]))
+        / on (source_cluster) sum by (source_cluster) (increase(release_total{validation_reason="Succeeded"}[24h])))
+      eval_time: 2h
+      exp_samples:
+      - labels: '{source_cluster="test-cluster-a"}'
+        value: 0.030418250950570342
+    - expr: ALERTS{alertname="KonfluxReleaseHighFailureRate"}
+      eval_time: 1h15m
+      exp_samples:
+      - labels: '{__name__="ALERTS", alertname="KonfluxReleaseHighFailureRate", alertstate="pending", component="konflux-release",
+          severity="warning", slo="false", source_cluster="test-cluster-a"}'
+        value: 1
+    - expr: ALERTS{alertname="KonfluxReleaseHighFailureRate"}
+      eval_time: 1h45m
+      exp_samples:
+      - labels: '{__name__="ALERTS", alertname="KonfluxReleaseHighFailureRate", alertstate="pending", component="konflux-release",
+          severity="warning", slo="false", source_cluster="test-cluster-a"}'
+        value: 1
+    - expr: ALERTS{alertname="KonfluxReleaseHighFailureRate"}
+      eval_time: 2h
+      exp_samples: []
+    alert_rule_test:
+    - eval_time: 1h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 1h45m
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+    - eval_time: 3h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts: []
+  - name: KonfluxReleaseHighFailureRateCounterResetHandledCorrectly
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+6x40 0+6x100
+    - series: release_total{source_cluster="test-cluster-a", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+4x40 0+4x100
+    alert_rule_test:
+    - eval_time: 11h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-a
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-a
+          description: The failure rate of validated releases on cluster test-cluster-a has exceeded 30% over the last 24 hours,
+            with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies, or
+            tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
+  - name: KonfluxReleaseHighFailureRateClusterIsolation
+    interval: 15m
+    input_series:
+    - series: release_total{source_cluster="test-cluster-bad", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+6x40
+    - series: release_total{source_cluster="test-cluster-bad", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+4x40
+    - series: release_total{source_cluster="test-cluster-good", validation_reason="Succeeded", release_reason="Succeeded"}
+      values: 0+9x40
+    - series: release_total{source_cluster="test-cluster-good", validation_reason="Succeeded", release_reason="Failed"}
+      values: 0+1x40
+    alert_rule_test:
+    - eval_time: 3h
+      alertname: KonfluxReleaseHighFailureRate
+      exp_alerts:
+      - exp_labels:
+          severity: warning
+          slo: 'false'
+          component: konflux-release
+          source_cluster: test-cluster-bad
+        exp_annotations:
+          summary: Sustained high release failure rate in cluster test-cluster-bad
+          description: The failure rate of validated releases on cluster test-cluster-bad has exceeded 30% over the last 24
+            hours, with at least 50 validated releases, for at least 1 hour. Investigate systemic issues, external dependencies,
+            or tenant-specific failures.
+          team: konflux-spre
+          alert_routing_key: <!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md

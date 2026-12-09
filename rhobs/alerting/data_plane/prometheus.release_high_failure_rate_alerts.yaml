@@ -1,0 +1,51 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rhtap-release-high-failure-rate-alerts
+  labels:
+    tenant: rhtap
+spec:
+  groups:
+    - name: release.failure.rate
+      interval: 15m
+      rules:
+        - alert: KonfluxReleaseHighFailureRate
+          expr: |
+            (
+              sum by (source_cluster) (
+                increase(release_total{
+                  validation_reason="Succeeded",
+                  release_reason="Failed"
+                }[24h])
+              )
+              /
+              sum by (source_cluster) (
+                increase(release_total{
+                  validation_reason="Succeeded"
+                }[24h])
+              )
+            ) > 0.30
+            and on (source_cluster)
+            (
+              sum by (source_cluster) (
+                increase(release_total{
+                  validation_reason="Succeeded"
+                }[24h])
+              ) >= 50
+            )
+          for: 1h
+          labels:
+            severity: warning
+            component: konflux-release
+            slo: "false"
+          annotations:
+            summary: "Sustained high release failure rate in cluster {{ $labels.source_cluster }}"
+            description: >-
+              The failure rate of validated releases on cluster
+              {{ $labels.source_cluster }} has exceeded 30% over
+              the last 24 hours, with at least 50 validated releases,
+              for at least 1 hour. Investigate systemic issues,
+              external dependencies, or tenant-specific failures.
+            team: konflux-spre
+            alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S09N535GS4E>"
+            runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxReleaseHighFailureRate.md
