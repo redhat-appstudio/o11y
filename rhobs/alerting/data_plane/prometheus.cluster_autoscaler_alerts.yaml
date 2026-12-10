@@ -1,0 +1,98 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rhtap-cluster-autoscaler-alerting
+  labels:
+    tenant: rhtap
+spec:
+  groups:
+    - name: cluster_autoscaler_alerts
+      # 5m — the scale-down rule aggregates over a 6h window, no value in
+      # re-evaluating it every minute.
+      interval: 5m
+      rules:
+
+        # KFLUXINFRA-1219: a cluster was left with 65+ idle nodes because the
+        # autoscaler could not drain them. Three independent failure modes:
+        # scale-down blocked, scale-up erroring, autoscaler disabled itself.
+
+        - alert: ClusterAutoscalerScaleDownStalled
+          # Nodes the autoscaler wants to remove but cannot drain, while it has
+          # removed nothing for 6h and nothing is pending that would justify
+          # keeping the capacity. All three conditions are needed: a busy
+          # cluster also reports unremovable nodes (reason NotUnderutilized),
+          # and a cluster that is still scaling down is working as intended.
+          #
+          # `reason` is the autoscaler's UnremovableReason. Builds emit either
+          # the enum ordinal or its name, so match both:
+          #   12 = NoPlaceToMovePods, 13 = BlockedByPod
+          # ponytail: 20 nodes is a flat threshold, not a fraction of the node
+          # pool — revisit if small clusters start reporting false negatives.
+          expr: |
+            sum by (source_cluster) (
+              cluster_autoscaler_unremovable_nodes_count{reason=~"12|13|NoPlaceToMovePods|BlockedByPod"}
+            ) > 20
+            and
+            sum by (source_cluster) (
+              increase(cluster_autoscaler_scaled_down_nodes_total[6h])
+            ) == 0
+            and
+            max by (source_cluster) (cluster_autoscaler_unschedulable_pods_count) == 0
+          for: 1h
+          labels:
+            severity: warning
+            slo: "false"
+            component: cluster-autoscaler
+          annotations:
+            summary: >-
+              Cluster autoscaler cannot scale down nodes in cluster {{ $labels.source_cluster }}.
+            description: >-
+              {{ $value }} nodes on cluster {{ $labels.source_cluster }} are blocked from being
+              drained and no node has been scaled down in the last 6 hours, while no pods are
+              waiting for capacity. The cluster is paying for idle nodes the autoscaler cannot
+              remove.
+            alert_routing_key: spreandinfra
+            team: konflux-infra
+            runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
+
+        - alert: ClusterAutoscalerScaleUpFailing
+          expr: |
+            sum by (source_cluster, reason) (
+              increase(cluster_autoscaler_failed_scale_ups_total[1h])
+            ) > 0
+          for: 15m
+          labels:
+            severity: high
+            slo: "false"
+            component: cluster-autoscaler
+          annotations:
+            summary: >-
+              Cluster autoscaler failed to scale up cluster {{ $labels.source_cluster }}.
+            description: >-
+              The cluster autoscaler on {{ $labels.source_cluster }} recorded failed scale-up
+              attempts in the last hour (reason: {{ $labels.reason }}). Workloads may stay
+              pending until new nodes can be provisioned.
+            alert_routing_key: spreandinfra
+            team: konflux-infra
+            runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
+
+        - alert: ClusterAutoscalerUnsafeToAutoscale
+          # The autoscaler sets this to 0 when too many nodes are unready and
+          # stops both scaling up and scaling down until the cluster recovers.
+          expr: |
+            max by (source_cluster) (cluster_autoscaler_cluster_safe_to_autoscale) == 0
+          for: 30m
+          labels:
+            severity: high
+            slo: "false"
+            component: cluster-autoscaler
+          annotations:
+            summary: >-
+              Cluster autoscaler is not autoscaling cluster {{ $labels.source_cluster }}.
+            description: >-
+              The cluster autoscaler on {{ $labels.source_cluster }} reports the cluster as
+              unsafe to autoscale and has stopped scaling up and down. This is usually caused
+              by a large number of unready nodes.
+            alert_routing_key: spreandinfra
+            team: konflux-infra
+            runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
