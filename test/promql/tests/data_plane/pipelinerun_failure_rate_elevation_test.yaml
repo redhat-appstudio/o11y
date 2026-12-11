@@ -4,28 +4,224 @@ rule_files:
   - "prometheus.pipelinerun_failure_rate_elevation_alerts.yaml"
 
 tests:
+  # Test 1: All four groups fire above the 30% threshold.
+  # Cancelled PipelineRuns must not affect the failure rate.
   - interval: 1m
     input_series:
-      # Failed PipelineRuns
-      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
-        values: '0 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46'
+      # High volume
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
+        values: '0+1x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="kflux-ocp-p01"}'
+        values: '0+100x140'
 
-      # Successful PipelineRuns
-      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
-        values: '0 1 2 2 3 4 5 5 6 7 8 8 9 10 11 11 12 13 14 14 15 15 16 16'
+      # Medium volume
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="stone-prod-p01"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="stone-prod-p01"}'
+        values: '0+1x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="stone-prod-p01"}'
+        values: '0+100x140'
+
+      # Low volume
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-lw-p01"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-lw-p01"}'
+        values: '0+1x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="kflux-lw-p01"}'
+        values: '0+100x140'
+
+      # Catch-all
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="new-cluster"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="new-cluster"}'
+        values: '0+1x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="new-cluster"}'
+        values: '0+100x140'
 
     alert_rule_test:
-      # Alert should fire after 15 minutes of continuously meeting both conditions
-      - eval_time: 23m
+      - eval_time: 50m
         alertname: PipelineRunFailureRateElevation
         exp_alerts:
           - exp_labels:
               severity: warning
               component: konflux-pipelines
               slo: "false"
-              source_cluster: cluster-1
+              evaluation_window: 30m
+              source_cluster: kflux-ocp-p01
             exp_annotations:
-              summary: "PipelineRun failure rate is elevated on cluster cluster-1"
-              description: "The PipelineRun failure rate on cluster cluster-1 has exceeded 20% of all PipelineRuns over the last hour, with at least 20 PipelineRuns, for at least 15 minutes. Investigate whether this is caused by a systemic issue, an external dependency failure (e.g. Quay or GitHub rate limiting), or user-caused failures."
+              summary: "PipelineRun failure rate is elevated on cluster kflux-ocp-p01"
+              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
               team: konflux-spre
               alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+          - exp_labels:
+              severity: warning
+              component: konflux-pipelines
+              slo: "false"
+              evaluation_window: 1h
+              source_cluster: stone-prod-p01
+            exp_annotations:
+              summary: "PipelineRun failure rate is elevated on cluster stone-prod-p01"
+              description: "The PipelineRun failure rate on cluster stone-prod-p01 has exceeded 30% over the last hour, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+          - exp_labels:
+              severity: warning
+              component: konflux-pipelines
+              slo: "false"
+              evaluation_window: 2h
+              source_cluster: kflux-lw-p01
+            exp_annotations:
+              summary: "PipelineRun failure rate is elevated on cluster kflux-lw-p01"
+              description: "The PipelineRun failure rate on cluster kflux-lw-p01 has exceeded 30% over the last 2 hours, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+          - exp_labels:
+              severity: warning
+              component: konflux-pipelines
+              slo: "false"
+              evaluation_window: 2h
+              source_cluster: new-cluster
+            exp_annotations:
+              summary: "PipelineRun failure rate is elevated on cluster new-cluster"
+              description: "The PipelineRun failure rate on cluster new-cluster has exceeded 30% over the last 2 hours, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. This cluster is not explicitly assigned to a volume group. Investigate systemic issues or external dependency failures."
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+  # Test 2: Exactly 30% must not fire because the expression uses > 0.3.
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
+        values: '0+7x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="stone-prod-p01"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="stone-prod-p01"}'
+        values: '0+7x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-lw-p01"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-lw-p01"}'
+        values: '0+7x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="new-cluster"}'
+        values: '0+3x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="new-cluster"}'
+        values: '0+7x140'
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts: []
+
+  # Test 3: No alert when fewer than 20 completed runs are available.
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="stone-prod-p01"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="stone-prod-p01"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-lw-p01"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-lw-p01"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="new-cluster"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="new-cluster"}'
+        values: '0+0.01x140'
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts: []
+
+  # Test 4: Cancelled PipelineRuns do not count toward the minimum of 20.
+  # Failed and successful runs remain below 20; cancelled volume is deliberately high.
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
+        values: '0+0.01x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
+        values: '0+0.005x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="kflux-ocp-p01"}'
+        values: '0+10x140'
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts: []
+
+  # Test 5: A recent failure spike triggers the 30m group but not the 2h group.
+  # The longer window includes the earlier healthy period and stays below 30%.
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
+        values: '0+0.1x110 11.1+9x29'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
+        values: '0+9.9x110 1098.9+1x29'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-lw-p01"}'
+        values: '0+0.1x110 11.1+9x29'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-lw-p01"}'
+        values: '0+9.9x110 1098.9+1x29'
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: konflux-pipelines
+              slo: "false"
+              evaluation_window: 30m
+              source_cluster: kflux-ocp-p01
+            exp_annotations:
+              summary: "PipelineRun failure rate is elevated on cluster kflux-ocp-p01"
+              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+  # Test 6: The alert must not fire before the 15-minute pending period,
+  # and must fire after the condition has remained true for 15 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="kflux-ocp-p01"}'
+        values: '0+40x20'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="kflux-ocp-p01"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: konflux-pipelines
+              slo: "false"
+              evaluation_window: 30m
+              source_cluster: kflux-ocp-p01
+            exp_annotations:
+              summary: "PipelineRun failure rate is elevated on cluster kflux-ocp-p01"
+              description: "The PipelineRun failure rate on cluster kflux-ocp-p01 has exceeded 30% over the last 30 minutes, with at least 20 completed PipelineRuns (failed or successful; cancelled runs are excluded), for at least 15 minutes. Investigate systemic issues or external dependency failures."
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+  # Test 7: Series with a missing or empty source_cluster label are excluded.
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed"}'
+        values: '0+40x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success"}'
+        values: '0+60x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster=""}'
+        values: '0+40x140'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster=""}'
+        values: '0+60x140'
+    alert_rule_test:
+      - eval_time: 140m
+        alertname: PipelineRunFailureRateElevation
+        exp_alerts: []
