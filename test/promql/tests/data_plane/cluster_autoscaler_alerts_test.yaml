@@ -1,0 +1,178 @@
+evaluation_interval: 5m
+
+rule_files:
+  - prometheus.cluster_autoscaler_alerts.yaml
+
+tests:
+  # ---------------------------------------------------------------------------
+  # ClusterAutoscalerScaleDownStalled
+  # 84 intervals x 5m = 7h, enough to fill the 6h window plus the 1h `for`.
+  # ---------------------------------------------------------------------------
+  - interval: 5m
+    input_series:
+
+      # cluster01 — KFLUXINFRA-1219 scenario: 65 nodes blocked from draining,
+      # nothing scaled down, nothing pending. Alerts.
+      - series: 'cluster_autoscaler_unremovable_nodes_count{reason="13", source_cluster="cluster01"}'
+        values: '65x84'
+      - series: 'cluster_autoscaler_scaled_down_nodes_total{reason="empty", source_cluster="cluster01"}'
+        values: '100x84'
+      - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster01"}'
+        values: '0x84'
+
+      # cluster02 — same blocked nodes, but scale-down is still happening.
+      # Autoscaler is working, no alert.
+      - series: 'cluster_autoscaler_unremovable_nodes_count{reason="13", source_cluster="cluster02"}'
+        values: '65x84'
+      - series: 'cluster_autoscaler_scaled_down_nodes_total{reason="empty", source_cluster="cluster02"}'
+        values: '100+1x84'
+      - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster02"}'
+        values: '0x84'
+
+      # cluster03 — blocked and not scaling down, but pods are pending, so the
+      # capacity is wanted. No alert.
+      - series: 'cluster_autoscaler_unremovable_nodes_count{reason="13", source_cluster="cluster03"}'
+        values: '65x84'
+      - series: 'cluster_autoscaler_scaled_down_nodes_total{reason="empty", source_cluster="cluster03"}'
+        values: '100x84'
+      - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster03"}'
+        values: '5x84'
+
+      # cluster04 — only a handful of blocked nodes, below the threshold.
+      - series: 'cluster_autoscaler_unremovable_nodes_count{reason="13", source_cluster="cluster04"}'
+        values: '10x84'
+      - series: 'cluster_autoscaler_scaled_down_nodes_total{reason="empty", source_cluster="cluster04"}'
+        values: '100x84'
+      - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster04"}'
+        values: '0x84'
+
+      # cluster05 — 65 unremovable nodes, but reason 9 (NotUnderutilized): the
+      # nodes are busy, refusing to remove them is correct. No alert.
+      - series: 'cluster_autoscaler_unremovable_nodes_count{reason="9", source_cluster="cluster05"}'
+        values: '65x84'
+      - series: 'cluster_autoscaler_scaled_down_nodes_total{reason="empty", source_cluster="cluster05"}'
+        values: '100x84'
+      - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster05"}'
+        values: '0x84'
+
+      # cluster06 — same as cluster01 but the build emits the reason name
+      # instead of the ordinal. Alerts.
+      - series: 'cluster_autoscaler_unremovable_nodes_count{reason="BlockedByPod", source_cluster="cluster06"}'
+        values: '30x84'
+      - series: 'cluster_autoscaler_unremovable_nodes_count{reason="NoPlaceToMovePods", source_cluster="cluster06"}'
+        values: '35x84'
+      - series: 'cluster_autoscaler_scaled_down_nodes_total{reason="empty", source_cluster="cluster06"}'
+        values: '100x84'
+      - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster06"}'
+        values: '0x84'
+
+    alert_rule_test:
+      # 55m in: condition holds but the 1h `for` has not elapsed.
+      - eval_time: 55m
+        alertname: ClusterAutoscalerScaleDownStalled
+        exp_alerts: []
+
+      - eval_time: 7h
+        alertname: ClusterAutoscalerScaleDownStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: "false"
+              component: cluster-autoscaler
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                Cluster autoscaler cannot scale down nodes in cluster cluster01.
+              description: >-
+                65 nodes on cluster cluster01 are blocked from being drained and no node has
+                been scaled down in the last 6 hours, while no pods are waiting for capacity.
+                The cluster is paying for idle nodes the autoscaler cannot remove.
+              alert_routing_key: spreandinfra
+              team: konflux-infra
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
+          - exp_labels:
+              severity: warning
+              slo: "false"
+              component: cluster-autoscaler
+              source_cluster: cluster06
+            exp_annotations:
+              summary: >-
+                Cluster autoscaler cannot scale down nodes in cluster cluster06.
+              description: >-
+                65 nodes on cluster cluster06 are blocked from being drained and no node has
+                been scaled down in the last 6 hours, while no pods are waiting for capacity.
+                The cluster is paying for idle nodes the autoscaler cannot remove.
+              alert_routing_key: spreandinfra
+              team: konflux-infra
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
+
+  # ---------------------------------------------------------------------------
+  # ClusterAutoscalerScaleUpFailing / ClusterAutoscalerUnsafeToAutoscale
+  # ---------------------------------------------------------------------------
+  - interval: 5m
+    input_series:
+
+      # cluster01 — scale-up starts failing at t=1h.
+      - series: 'cluster_autoscaler_failed_scale_ups_total{reason="cloudProviderError", source_cluster="cluster01"}'
+        values: '0x12 1x36'
+
+      # cluster02 — no failures.
+      - series: 'cluster_autoscaler_failed_scale_ups_total{reason="cloudProviderError", source_cluster="cluster02"}'
+        values: '0x48'
+
+      # cluster03 — autoscaler has given up on the whole cluster.
+      - series: 'cluster_autoscaler_cluster_safe_to_autoscale{source_cluster="cluster03"}'
+        values: '0x48'
+
+      # cluster04 — healthy.
+      - series: 'cluster_autoscaler_cluster_safe_to_autoscale{source_cluster="cluster04"}'
+        values: '1x48'
+
+    alert_rule_test:
+      # Failure at t=1h, 15m `for` not yet elapsed.
+      - eval_time: 1h10m
+        alertname: ClusterAutoscalerScaleUpFailing
+        exp_alerts: []
+
+      - eval_time: 1h30m
+        alertname: ClusterAutoscalerScaleUpFailing
+        exp_alerts:
+          - exp_labels:
+              severity: high
+              slo: "false"
+              component: cluster-autoscaler
+              source_cluster: cluster01
+              reason: cloudProviderError
+            exp_annotations:
+              summary: >-
+                Cluster autoscaler failed to scale up cluster cluster01.
+              description: >-
+                The cluster autoscaler on cluster01 recorded failed scale-up attempts in the
+                last hour (reason: cloudProviderError). Workloads may stay pending until new
+                nodes can be provisioned.
+              alert_routing_key: spreandinfra
+              team: konflux-infra
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
+
+      - eval_time: 25m
+        alertname: ClusterAutoscalerUnsafeToAutoscale
+        exp_alerts: []
+
+      - eval_time: 35m
+        alertname: ClusterAutoscalerUnsafeToAutoscale
+        exp_alerts:
+          - exp_labels:
+              severity: high
+              slo: "false"
+              component: cluster-autoscaler
+              source_cluster: cluster03
+            exp_annotations:
+              summary: >-
+                Cluster autoscaler is not autoscaling cluster cluster03.
+              description: >-
+                The cluster autoscaler on cluster03 reports the cluster as unsafe to autoscale
+                and has stopped scaling up and down. This is usually caused by a large number
+                of unready nodes.
+              alert_routing_key: spreandinfra
+              team: konflux-infra
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
