@@ -11,8 +11,11 @@ spec:
       rules:
 
       - alert: EtcdShield
+        # etcd-shield runs 3 replicas without leader election, so each instance
+        # exposes its own copy of the metric. Aggregate by source_cluster so a
+        # single underlying event doesn't fire 3 separate alerts.
         expr: |
-          etcd_shield_alert_triggered > 0.5
+          max by (source_cluster) (etcd_shield_alert_triggered) > 0.5
         for: 1m
         labels:
           severity: critical
