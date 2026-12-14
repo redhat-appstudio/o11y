@@ -1,0 +1,198 @@
+evaluation_interval: 1m
+
+rule_files:
+  - "prometheus.pipelinerun_cross_cluster_failure_rate_alerts.yaml"
+
+tests:
+  # Scenario 1: Two qualifying clusters
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0+2x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0+1x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0+3x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0+2x40'
+
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      - eval_time: 31m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      - eval_time: 32m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: konflux-pipelines
+              slo: "false"
+            exp_annotations:
+              summary: "High PipelineRun failure rate detected across multiple clusters"
+              description: >-
+                At least two clusters have experienced a PipelineRun failure rate
+                of 40% or higher over the last hour, with at least 20 completed
+                PipelineRuns per cluster, continuously for at least 25 minutes.
+                Investigate potential systemic infrastructure issues or external
+                dependency failures affecting multiple Konflux clusters.
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+  # Scenario 2: Only one qualifying cluster
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0+2x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0+1x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0+1x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0+4x40'
+
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+  # Scenario 3: Both clusters below the 40% failure-rate threshold
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0+39x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0+61x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0+38x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0+62x40'
+
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+  # Scenario 4: High failure rates but fewer than 20 completed runs per cluster
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0 18+0x39'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0 1+0x39'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0 12+0x39'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0 7+0x39'
+
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+  # Scenario 5: Exactly 40% failures with 20 completed runs per cluster
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0+1x8 8+0x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0+1x12 12+0x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0+1x8 8+0x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0+1x12 12+0x40'
+
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      - eval_time: 36m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      - eval_time: 37m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: konflux-pipelines
+              slo: "false"
+            exp_annotations:
+              summary: "High PipelineRun failure rate detected across multiple clusters"
+              description: >-
+                At least two clusters have experienced a PipelineRun failure rate
+                of 40% or higher over the last hour, with at least 20 completed
+                PipelineRuns per cluster, continuously for at least 25 minutes.
+                Investigate potential systemic infrastructure issues or external
+                dependency failures affecting multiple Konflux clusters.
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
+
+  # Scenario 6: Cancellations do not count toward the minimum volume
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0 10+0x39'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0 5+0x39'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="cluster-1"}'
+        values: '0+10x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0 12+0x39'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0 4+0x39'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="cluster-2"}'
+        values: '0+20x40'
+
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+  # Scenario 7: Cancellations do not dilute the failure rate
+  - interval: 1m
+    input_series:
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0+2x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0+1x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="cluster-1"}'
+        values: '0+10x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0+3x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0+2x40'
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="cancelled", source_cluster="cluster-2"}'
+        values: '0+20x40'
+
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      - eval_time: 31m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      - eval_time: 32m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: konflux-pipelines
+              slo: "false"
+            exp_annotations:
+              summary: "High PipelineRun failure rate detected across multiple clusters"
+              description: >-
+                At least two clusters have experienced a PipelineRun failure rate
+                of 40% or higher over the last hour, with at least 20 completed
+                PipelineRuns per cluster, continuously for at least 25 minutes.
+                Investigate potential systemic infrastructure issues or external
+                dependency failures affecting multiple Konflux clusters.
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"

@@ -1,0 +1,61 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rhtap-pipelinerun-cross-cluster-failure-rate-alerts
+  labels:
+    tenant: rhtap
+spec:
+  groups:
+    - name: pipelinerun.cross.cluster.failure.rate
+      interval: 1m
+      rules:
+        - alert: KonfluxCrossClusterPipelineFailureRateHigh
+          # Exclude cancellations so they cannot dilute the failure rate
+          # or inflate the completed-run count.
+          expr: |
+            count(
+              (
+                (
+                  sum by (source_cluster) (
+                    rate(
+                      tekton_pipelines_controller_pipelinerun_total{
+                        status="failed"
+                      }[1h]
+                    )
+                  )
+                  /
+                  sum by (source_cluster) (
+                    rate(
+                      tekton_pipelines_controller_pipelinerun_total{
+                        status=~"failed|success"
+                      }[1h]
+                    )
+                  )
+                ) >= 0.4
+              )
+              and on (source_cluster)
+              (
+                sum by (source_cluster) (
+                  increase(
+                    tekton_pipelines_controller_pipelinerun_total{
+                      status=~"failed|success"
+                    }[1h]
+                  )
+                ) >= 20
+              )
+            ) >= 2
+          for: 25m
+          labels:
+            severity: critical
+            component: konflux-pipelines
+            slo: "false"
+          annotations:
+            summary: "High PipelineRun failure rate detected across multiple clusters"
+            description: >-
+              At least two clusters have experienced a PipelineRun failure rate
+              of 40% or higher over the last hour, with at least 20 completed
+              PipelineRuns per cluster, continuously for at least 25 minutes.
+              Investigate potential systemic infrastructure issues or external
+              dependency failures affecting multiple Konflux clusters.
+            team: konflux-spre
+            alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
