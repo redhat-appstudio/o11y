@@ -1,0 +1,52 @@
+evaluation_interval: 1m
+
+rule_files:
+  - "prometheus.pipelinerun_cross_cluster_failure_rate_alerts.yaml"
+
+tests:
+  - interval: 1m
+    input_series:
+      # Cluster 1: 66.67% failure rate
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-1"}'
+        values: '0+2x40'
+
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-1"}'
+        values: '0+1x40'
+
+      # Cluster 2: 66.67% failure rate
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="failed", source_cluster="cluster-2"}'
+        values: '0+2x40'
+
+      - series: 'tekton_pipelines_controller_pipelinerun_total{status="success", source_cluster="cluster-2"}'
+        values: '0+1x40'
+
+    alert_rule_test:
+      # Minimum volume has not been reached
+      - eval_time: 6m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      # Both clusters qualify, but persistence has not been reached
+      - eval_time: 26m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      # One minute before the alert should fire
+      - eval_time: 31m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts: []
+
+      # Both clusters have met all conditions for 25 minutes
+      - eval_time: 32m
+        alertname: KonfluxCrossClusterPipelineFailureRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: konflux-pipelines
+              slo: "false"
+            exp_annotations:
+              summary: High PipelineRun failure rate detected across multiple clusters
+              description: >-
+                At least two clusters have experienced a PipelineRun failure rate of 40% or higher over the last hour, with at least 20 completed PipelineRuns per cluster, continuously for at least 25 minutes. Investigate potential systemic infrastructure issues or external dependency failures affecting multiple Konflux clusters.
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S07SW2EEW3D> <!subteam^S04PYECHCCU>"
