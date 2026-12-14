@@ -10,6 +10,8 @@ spec:
       interval: 1m
       rules:
         - alert: KonfluxCrossClusterPipelineFailureRateHigh
+          # Exclude cancellations so they cannot dilute the failure rate
+          # or inflate the completed-run count.
           expr: |
             count(
               (
