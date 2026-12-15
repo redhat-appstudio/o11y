@@ -332,3 +332,66 @@ tests:
       - eval_time: 40m
         alertname: OpenShiftUIProbeAlert
         exp_alerts: []
+
+  # SSHProbeAlert: s390x-ssh target down fires after 15m
+  - interval: 1m
+    input_series:
+      - series: konflux_up{job="s390x-ssh",source_cluster="cluster01",check="probe-ssh",service="s390x-ssh",target="s390x-ssh"}
+        values: 1x14 0x30
+    alert_rule_test:
+      - eval_time: 28m
+        alertname: SSHProbeAlert
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: SSHProbeAlert
+        exp_alerts:
+          - exp_labels:
+              severity: high
+              source_cluster: cluster01
+              job: s390x-ssh
+              check: probe-ssh
+              service: s390x-ssh
+              target: s390x-ssh
+              slo: 'false'
+            exp_annotations:
+              html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L171
+              description: 'Probe alert for SSH target s390x-ssh on cluster cluster01.'
+              summary: SSH Probe alert s390x-ssh.
+              alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/ssh_probe_alerts.md
+
+  # SSHProbeAlert: ppc64le-ssh target down fires after 15m
+  - interval: 1m
+    input_series:
+      - series: konflux_up{job="ppc64le-ssh",source_cluster="cluster01",check="probe-ssh",service="ppc64le-ssh",target="ppc64le-ssh"}
+        values: 1x14 0x30
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: SSHProbeAlert
+        exp_alerts:
+          - exp_labels:
+              severity: high
+              source_cluster: cluster01
+              job: ppc64le-ssh
+              check: probe-ssh
+              service: ppc64le-ssh
+              target: ppc64le-ssh
+              slo: 'false'
+            exp_annotations:
+              html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L171
+              description: 'Probe alert for SSH target ppc64le-ssh on cluster cluster01.'
+              summary: SSH Probe alert ppc64le-ssh.
+              alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/ssh_probe_alerts.md
+
+  # ProbeAlert must NOT fire for SSH instances (instance!~".*-ssh" exclusion)
+  - interval: 1m
+    input_series:
+      - series: konflux_up{job="s390x-ssh",instance="host-s390x-ssh",source_cluster="cluster01",check="probe",service="s390x-ssh"}
+        values: 0x44
+      - series: multicluster_probe_up{instance="host-s390x-ssh",job="s390x-ssh",check="probe-multicluster",service="s390x-ssh"}
+        values: 1x55
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: ProbeAlert
+        exp_alerts: []
