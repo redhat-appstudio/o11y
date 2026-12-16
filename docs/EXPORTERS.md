@@ -9,7 +9,8 @@ Exporters run as containers in Konflux clusters. For detailed metrics, configura
 | **Exporter** | **Purpose** | **Metrics** |
 |----------|---------|---------------|
 | dsexporter | Grafana datasource availability. Serves mostly as a demo on how to create custom exporters. | `grafana_ds_up` |
-| registryexporter | Monitors health of container registries by performing various operations such as authentication or image push/pull| `registry_exporter_success`, `_error_count`, `_duration_seconds`, `_image_size_mbytes` |
+| registryexporter *(moved to [images](https://gitlab.cee.redhat.com/konflux/o11y/images))* | Monitors health of container registries by performing various operations such as authentication or image push/pull| `registry_exporter_success`, `_error_count`, `_duration_seconds`, `_image_size_mbytes` |
+| kaexporter *(moved to [images](https://gitlab.cee.redhat.com/konflux/o11y/images))* | KubeArchive 30-day SLO metrics for Konflux builds/tests/releases. | various `kaexporter_*` metrics |
 | kanaryexporter | Exposes end-to-end test results from external database owned by Perf&Test team as metrics. This is used as a key metric for determining user experience with Konflux workflows. | `kanary_up`, `kanary_error` |
 
 ## Architecture
