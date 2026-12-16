@@ -26,12 +26,13 @@ spec:
           # `reason` is the autoscaler's UnremovableReason. Builds emit either
           # the enum ordinal or its name, so match both:
           #   12 = NoPlaceToMovePods, 13 = BlockedByPod
-          # ponytail: 20 nodes is a flat threshold, not a fraction of the node
-          # pool — revisit if small clusters start reporting false negatives.
+          # ponytail: flat threshold of 5 nodes. Worker pools idle at ~2 nodes and
+          # peak at 10-30, so 5 sits above the quiet baseline. Raise it if
+          # min_replicas goes above ~5.
           expr: |
             sum by (source_cluster) (
               cluster_autoscaler_unremovable_nodes_count{reason=~"12|13|NoPlaceToMovePods|BlockedByPod"}
-            ) > 20
+            ) > 5
             and
             sum by (source_cluster) (
               increase(cluster_autoscaler_scaled_down_nodes_total[6h])
@@ -93,6 +94,45 @@ spec:
               The cluster autoscaler on {{ $labels.source_cluster }} reports the cluster as
               unsafe to autoscale and has stopped scaling up and down. This is usually caused
               by a large number of unready nodes.
+            alert_routing_key: spreandinfra
+            team: konflux-infra
+            runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
+
+        - alert: ClusterIdleWorkerNodes
+          # Reason-agnostic catch for the KFLUXINFRA-1219 symptom: many worker
+          # nodes doing nothing for hours. A working autoscaler removes an idle
+          # node after ~10m, so idle nodes surviving 6h means scale-down is not
+          # happening — whatever the cause (min size too high, MachineSet not
+          # autoscaled, scale-down disabled, autoscaler not running at all).
+          # Uses node-exporter CPU instead of autoscaler metrics so it also
+          # covers clusters where the autoscaler exports nothing.
+          # ponytail: flat thresholds (10% CPU, 5 nodes). Worker pools idle at ~2
+          # nodes, so 5 sits above the quiet baseline; the 6h idle window is what
+          # keeps it quiet on a healthy cluster. Keep the node count above the
+          # worker pool min_replicas, or quiet clusters will alert.
+          expr: |
+            count by (source_cluster) (
+              (
+                100 * avg by (instance, source_cluster) (1 - rate(node_cpu_seconds_total{mode="idle"}[6h]))
+                and on (instance, source_cluster) label_replace(
+                  (kube_node_role{role="worker"} unless on(node, source_cluster) kube_node_role{role="infra"}),
+                  "instance", "$1", "node", "(.+)"
+                )
+              ) < 10
+            ) > 5
+          for: 1h
+          labels:
+            severity: warning
+            slo: "false"
+            component: cluster-autoscaler
+          annotations:
+            summary: >-
+              Idle worker nodes are not being removed from cluster {{ $labels.source_cluster }}.
+            description: >-
+              {{ $value }} worker nodes on cluster {{ $labels.source_cluster }} have averaged
+              under 10% CPU for the last 6 hours and have not been scaled down. The cluster is
+              paying for idle nodes. Check the ClusterAutoscaler, MachineAutoscaler min/max and
+              whether the autoscaler is running.
             alert_routing_key: spreandinfra
             team: konflux-infra
             runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md

@@ -38,9 +38,9 @@ tests:
       - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster03"}'
         values: '5x84'
 
-      # cluster04 — only a handful of blocked nodes, below the threshold.
+      # cluster04 — 5 blocked nodes, exactly at the threshold (> 5). No alert.
       - series: 'cluster_autoscaler_unremovable_nodes_count{reason="13", source_cluster="cluster04"}'
-        values: '10x84'
+        values: '5x84'
       - series: 'cluster_autoscaler_scaled_down_nodes_total{reason="empty", source_cluster="cluster04"}'
         values: '100x84'
       - series: 'cluster_autoscaler_unschedulable_pods_count{source_cluster="cluster04"}'
@@ -173,6 +173,137 @@ tests:
                 The cluster autoscaler on cluster03 reports the cluster as unsafe to autoscale
                 and has stopped scaling up and down. This is usually caused by a large number
                 of unready nodes.
+              alert_routing_key: spreandinfra
+              team: konflux-infra
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
+
+  # ---------------------------------------------------------------------------
+  # ClusterIdleWorkerNodes
+  # Idle counter +300 per 5m on one CPU = 100% idle (0% used); flat = 100% used.
+  # ---------------------------------------------------------------------------
+  - interval: 5m
+    input_series:
+      # cluster01 — KFLUXINFRA-1219: 6 idle workers never removed. Alerts.
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster01-n0", source_cluster="cluster01"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster01-n0", role="worker", source_cluster="cluster01"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster01-n1", source_cluster="cluster01"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster01-n1", role="worker", source_cluster="cluster01"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster01-n2", source_cluster="cluster01"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster01-n2", role="worker", source_cluster="cluster01"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster01-n3", source_cluster="cluster01"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster01-n3", role="worker", source_cluster="cluster01"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster01-n4", source_cluster="cluster01"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster01-n4", role="worker", source_cluster="cluster01"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster01-n5", source_cluster="cluster01"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster01-n5", role="worker", source_cluster="cluster01"}'
+        values: '1x84'
+      # cluster02 — 5 idle + 5 busy workers: at the threshold, no alert.
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n0", source_cluster="cluster02"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster02-n0", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n1", source_cluster="cluster02"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster02-n1", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n2", source_cluster="cluster02"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster02-n2", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n3", source_cluster="cluster02"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster02-n3", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n4", source_cluster="cluster02"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster02-n4", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n5", source_cluster="cluster02"}'
+        values: '0x84'
+      - series: 'kube_node_role{node="cluster02-n5", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n6", source_cluster="cluster02"}'
+        values: '0x84'
+      - series: 'kube_node_role{node="cluster02-n6", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n7", source_cluster="cluster02"}'
+        values: '0x84'
+      - series: 'kube_node_role{node="cluster02-n7", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n8", source_cluster="cluster02"}'
+        values: '0x84'
+      - series: 'kube_node_role{node="cluster02-n8", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster02-n9", source_cluster="cluster02"}'
+        values: '0x84'
+      - series: 'kube_node_role{node="cluster02-n9", role="worker", source_cluster="cluster02"}'
+        values: '1x84'
+      # cluster03 — 6 idle nodes, but worker+infra: excluded, no alert.
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster03-n0", source_cluster="cluster03"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster03-n0", role="worker", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'kube_node_role{node="cluster03-n0", role="infra", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster03-n1", source_cluster="cluster03"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster03-n1", role="worker", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'kube_node_role{node="cluster03-n1", role="infra", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster03-n2", source_cluster="cluster03"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster03-n2", role="worker", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'kube_node_role{node="cluster03-n2", role="infra", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster03-n3", source_cluster="cluster03"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster03-n3", role="worker", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'kube_node_role{node="cluster03-n3", role="infra", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster03-n4", source_cluster="cluster03"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster03-n4", role="worker", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'kube_node_role{node="cluster03-n4", role="infra", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'node_cpu_seconds_total{mode="idle", cpu="0", instance="cluster03-n5", source_cluster="cluster03"}'
+        values: '0+300x84'
+      - series: 'kube_node_role{node="cluster03-n5", role="worker", source_cluster="cluster03"}'
+        values: '1x84'
+      - series: 'kube_node_role{node="cluster03-n5", role="infra", source_cluster="cluster03"}'
+        values: '1x84'
+
+    alert_rule_test:
+      # Idle from the start, but `for: 1h` has not elapsed yet.
+      - eval_time: 30m
+        alertname: ClusterIdleWorkerNodes
+        exp_alerts: []
+
+      - eval_time: 7h
+        alertname: ClusterIdleWorkerNodes
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: "false"
+              component: cluster-autoscaler
+              source_cluster: cluster01
+            exp_annotations:
+              summary: "Idle worker nodes are not being removed from cluster cluster01."
+              description: "6 worker nodes on cluster cluster01 have averaged under 10% CPU for the last 6 hours and have not been scaled down. The cluster is paying for idle nodes. Check the ClusterAutoscaler, MachineAutoscaler min/max and whether the autoscaler is running."
               alert_routing_key: spreandinfra
               team: konflux-infra
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
