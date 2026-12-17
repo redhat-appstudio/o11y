@@ -11,11 +11,13 @@ spec:
     rules:
     - alert: CronJobImagePullFailure
       expr: |
-        max_over_time(
-          kube_pod_container_status_waiting_reason{
-            reason=~"ImagePullBackOff|ErrImagePull",
-            namespace!~"(.*-tenant|.*-env|openshift-.*|kube-.*|default)"
-          }[5m]
+        max by (namespace, pod, container, source_cluster) (
+          max_over_time(
+            kube_pod_container_status_waiting_reason{
+              reason=~"ImagePullBackOff|ErrImagePull",
+              namespace!~"(.*-tenant|.*-env|openshift-.*|kube-.*|default)"
+            }[5m]
+          )
         ) >= 1
         and on (namespace, pod, source_cluster)
         kube_pod_owner{owner_kind="Job"} == 1
@@ -25,12 +27,12 @@ spec:
         slo: 'false'
       annotations:
         summary: >-
-          CronJob pod {{ $labels.pod }} stuck in {{ $labels.reason }}
+          CronJob pod {{ $labels.pod }} stuck in image pull failure
         description: >-
           Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} on
-          cluster {{ $labels.source_cluster }} has been in
-          {{ $labels.reason }} for more than 15 minutes. If this is a
-          cleanup CronJob, resources may accumulate until the image
-          reference is fixed.
+          cluster {{ $labels.source_cluster }} has been unable to pull
+          its image for more than 15 minutes. If this is a cleanup
+          CronJob, resources may accumulate until the image reference
+          is fixed.
         alert_routing_key: '{{ $labels.namespace }}'
         runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md

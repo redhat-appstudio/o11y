@@ -22,17 +22,16 @@ tests:
               namespace: release-service
               pod: cleanup-timed-out-pipelineruns-internal-requests-123-abc
               container: ir-cleanup
-              reason: ImagePullBackOff
               source_cluster: kflux-c-prd-i01
             exp_annotations:
               summary: >-
-                CronJob pod cleanup-timed-out-pipelineruns-internal-requests-123-abc stuck in ImagePullBackOff
+                CronJob pod cleanup-timed-out-pipelineruns-internal-requests-123-abc stuck in image pull failure
               description: >-
                 Pod cleanup-timed-out-pipelineruns-internal-requests-123-abc in namespace release-service on
-                cluster kflux-c-prd-i01 has been in
-                ImagePullBackOff for more than 15 minutes. If this is a
-                cleanup CronJob, resources may accumulate until the image
-                reference is fixed.
+                cluster kflux-c-prd-i01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
               alert_routing_key: release-service
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
 
@@ -54,17 +53,16 @@ tests:
               namespace: release-service
               pod: cleanup-123-xyz
               container: ir-cleanup
-              reason: ErrImagePull
               source_cluster: cluster01
             exp_annotations:
               summary: >-
-                CronJob pod cleanup-123-xyz stuck in ErrImagePull
+                CronJob pod cleanup-123-xyz stuck in image pull failure
               description: >-
                 Pod cleanup-123-xyz in namespace release-service on
-                cluster cluster01 has been in
-                ErrImagePull for more than 15 minutes. If this is a
-                cleanup CronJob, resources may accumulate until the image
-                reference is fixed.
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
               alert_routing_key: release-service
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
 
@@ -166,17 +164,16 @@ tests:
               namespace: release-service
               pod: cleanup-c1-abc
               container: ir-cleanup
-              reason: ImagePullBackOff
               source_cluster: cluster01
             exp_annotations:
               summary: >-
-                CronJob pod cleanup-c1-abc stuck in ImagePullBackOff
+                CronJob pod cleanup-c1-abc stuck in image pull failure
               description: >-
                 Pod cleanup-c1-abc in namespace release-service on
-                cluster cluster01 has been in
-                ImagePullBackOff for more than 15 minutes. If this is a
-                cleanup CronJob, resources may accumulate until the image
-                reference is fixed.
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
               alert_routing_key: release-service
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
           - exp_labels:
@@ -185,17 +182,16 @@ tests:
               namespace: release-service
               pod: cleanup-c2-xyz
               container: ir-cleanup
-              reason: ImagePullBackOff
               source_cluster: cluster02
             exp_annotations:
               summary: >-
-                CronJob pod cleanup-c2-xyz stuck in ImagePullBackOff
+                CronJob pod cleanup-c2-xyz stuck in image pull failure
               description: >-
                 Pod cleanup-c2-xyz in namespace release-service on
-                cluster cluster02 has been in
-                ImagePullBackOff for more than 15 minutes. If this is a
-                cleanup CronJob, resources may accumulate until the image
-                reference is fixed.
+                cluster cluster02 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
               alert_routing_key: release-service
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
 
@@ -217,17 +213,16 @@ tests:
               namespace: internal-services
               pod: some-job-abc
               container: worker
-              reason: ErrImagePull
               source_cluster: cluster01
             exp_annotations:
               summary: >-
-                CronJob pod some-job-abc stuck in ErrImagePull
+                CronJob pod some-job-abc stuck in image pull failure
               description: >-
                 Pod some-job-abc in namespace internal-services on
-                cluster cluster01 has been in
-                ErrImagePull for more than 15 minutes. If this is a
-                cleanup CronJob, resources may accumulate until the image
-                reference is fixed.
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
               alert_routing_key: internal-services
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
 
@@ -249,17 +244,16 @@ tests:
               namespace: release-service
               pod: cleanup-recover-abc
               container: ir-cleanup
-              reason: ImagePullBackOff
               source_cluster: cluster01
             exp_annotations:
               summary: >-
-                CronJob pod cleanup-recover-abc stuck in ImagePullBackOff
+                CronJob pod cleanup-recover-abc stuck in image pull failure
               description: >-
                 Pod cleanup-recover-abc in namespace release-service on
-                cluster cluster01 has been in
-                ImagePullBackOff for more than 15 minutes. If this is a
-                cleanup CronJob, resources may accumulate until the image
-                reference is fixed.
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
               alert_routing_key: release-service
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
       # After recovery, the max_over_time 5m window eventually clears
@@ -279,3 +273,36 @@ tests:
       - eval_time: 15m
         alertname: CronJobImagePullFailure
         exp_alerts: []
+
+  # 13. Alternating reasons — should still alert (reason is aggregated away)
+  - name: AlternatingReasonsStillAlerts
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-alt-abc", container="ir-cleanup", reason="ErrImagePull", source_cluster="cluster01"}'
+        values: '1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-alt-abc", container="ir-cleanup", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-alt-abc", owner_kind="Job", owner_name="cleanup-alt", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: release-service
+              pod: cleanup-alt-abc
+              container: ir-cleanup
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                CronJob pod cleanup-alt-abc stuck in image pull failure
+              description: >-
+                Pod cleanup-alt-abc in namespace release-service on
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
