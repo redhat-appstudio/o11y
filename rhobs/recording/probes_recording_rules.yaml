@@ -14,7 +14,7 @@ spec:
             clamp_max(
               label_replace(
                 label_replace(
-                    avg_over_time(probe_success{job!~".*-vpn|.*static-host|.*pwvs"}[10m]) >= bool 0.8
+                    avg_over_time(probe_success{job!~".*-vpn|.*static-host|.*pwvs", target!~"s390x-ssh|ppc64le-ssh"}[10m]) >= bool 0.8
                   , "check", "probe", "",""
                 ), "service", "$1", "job", "(.*)"
               ), 1
@@ -28,7 +28,7 @@ spec:
             clamp_max(
               label_replace(
                 label_replace(
-                    sum by(instance,service,job) (konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs|api-server|openshift-ui"}) / count by(instance,service,job) (konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs|api-server|openshift-ui"}) >= bool 0.8
+                    sum by(instance,service,job) (konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs|.*-ssh|api-server|openshift-ui"}) / count by(instance,service,job) (konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs|.*-ssh|api-server|openshift-ui"}) >= bool 0.8
                   , "check", "probe-multicluster", "",""
                 ), "service", "$1", "job", "(.*)"
               ), 1
@@ -42,7 +42,7 @@ spec:
             clamp_max(
               label_replace(
                 label_replace(
-                    sum by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"s390x.*"}[10m]))/ count by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"s390x.*"}[10m])) >= bool 0.8
+                    sum by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"s390x.*",target!~".*-ssh"}[10m]))/ count by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"s390x.*",target!~".*-ssh"}[10m])) >= bool 0.8
                   , "check", "probe-s390x", "",""
                 ), "service", "$1", "job", "(.*)"
               ), 1
@@ -56,8 +56,22 @@ spec:
             clamp_max(
               label_replace(
                 label_replace(
-                    sum by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"ppc.*"}[10m]))/ count by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"ppc.*"}[10m])) >= bool 0.8
+                    sum by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"ppc.*",target!~".*-ssh"}[10m]))/ count by (job,source_cluster) (avg_over_time(probe_success{job=~".*static-host",target=~"ppc.*",target!~".*-ssh"}[10m])) >= bool 0.8
                   , "check", "probe-ppc", "",""
+                ), "service", "$1", "job", "(.*)"
+              ), 1
+            )
+
+    - name: probes_ssh_availability
+      interval: 10m
+      rules:
+        - record: konflux_up
+          expr: |
+            clamp_max(
+              label_replace(
+                label_replace(
+                    sum by (job,target,source_cluster) (avg_over_time(probe_success{target=~"s390x-ssh|ppc64le-ssh"}[10m]))/ count by (job,target,source_cluster) (avg_over_time(probe_success{target=~"s390x-ssh|ppc64le-ssh"}[10m])) >= bool 0.8
+                  , "check", "probe-ssh", "",""
                 ), "service", "$1", "job", "(.*)"
               ), 1
             )
