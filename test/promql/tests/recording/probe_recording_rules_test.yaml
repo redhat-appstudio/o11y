@@ -141,3 +141,16 @@ tests:
             value: 1
           - labels: 'konflux_up{check="probe-ssh", target="ppc64le-ssh", job="ppc64le-ssh", service="ppc64le-ssh", source_cluster="cluster01"}'
             value: 1
+
+  - name: ProbesSSHExcludedFromMulticluster
+
+    interval: 1m
+    input_series:
+      - series: konflux_up{job="s390x-ssh",service="s390x-ssh",instance="instance11",target="s390x-ssh",source_cluster="cluster01",check="probe"}
+        values: 1x30
+      - series: konflux_up{job="s390x-ssh",service="s390x-ssh",instance="instance11",target="s390x-ssh",source_cluster="cluster02",check="probe"}
+        values: 1x30
+    promql_expr_test:
+      - expr: multicluster_probe_up
+        eval_time: 20m
+        exp_samples: []

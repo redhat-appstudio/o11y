@@ -384,7 +384,7 @@ tests:
               alert_routing_key: spreandinfra
               runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/ssh_probe_alerts.md
 
-  # ProbeAlert must NOT fire for SSH instances (instance!~".*-ssh" exclusion)
+  # ProbeAlert must NOT fire for SSH services (service!~".*-ssh" exclusion)
   - interval: 1m
     input_series:
       - series: konflux_up{job="s390x-ssh",instance="host-s390x-ssh",source_cluster="cluster01",check="probe",service="s390x-ssh"}
@@ -394,4 +394,14 @@ tests:
     alert_rule_test:
       - eval_time: 40m
         alertname: ProbeAlert
+        exp_alerts: []
+
+  # MultiClusterProbeAlert must NOT fire for SSH services
+  - interval: 1m
+    input_series:
+      - series: multicluster_probe_up{instance="host-s390x-ssh",job="s390x-ssh",check="probe-multicluster",service="s390x-ssh"}
+        values: 0x60
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: MultiClusterProbeAlert
         exp_alerts: []

@@ -14,7 +14,7 @@ spec:
         expr: |
           count by(instance, job, service, check, target) (
             count by(instance, job, service, check, target, source_cluster) (
-              konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs", severity!="high", instance!~".*-ssh"} != 1
+              konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs|.*-ssh", severity!="high"} != 1
             )
           )
           and on(instance, job)
@@ -37,7 +37,7 @@ spec:
         expr: |
           count by(instance, job, service, check, target) (
             count by(instance, job, service, check, target, source_cluster) (
-              konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs", severity="high", instance!~".*-ssh"} != 1
+              konflux_up{check="probe", service!~".*-vpn|.*static-host|.*pwvs|.*-ssh", severity="high"} != 1
             )
           )
           and on(instance, job)
@@ -60,7 +60,7 @@ spec:
         expr: |
           multicluster_probe_up{
             check="probe-multicluster",
-            service!~".*-vpn|.*static-host|.*pwvs|quay|api-server|openshift-ui|konflux-ui"
+            service!~".*-vpn|.*static-host|.*pwvs|.*-ssh|quay|api-server|openshift-ui|konflux-ui"
           } != 1
         for: 40m
         labels:
