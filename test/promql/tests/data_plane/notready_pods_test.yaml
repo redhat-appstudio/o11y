@@ -219,3 +219,98 @@ tests:
       - eval_time: 30m
         alertname: PodNotReady
         exp_alerts: []
+
+  # Controller and manager pods in internal-services that are Pending or Unknown
+  # are covered by InternalServicesControllerPodNotReady, so PodNotReady stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase:excluding_jobs{pod="controller-manager-aaa", namespace="internal-services", phase="Pending", source_cluster="cluster01"}'
+        values: '1x29'
+      - series: 'kube_pod_status_unschedulable{namespace="internal-services", pod="controller-manager-aaa", source_cluster="cluster01"}'
+        values: '0x29'
+      - series: 'kube_pod_status_phase:excluding_jobs{pod="pipeline-manager-1", namespace="internal-services", phase="Unknown", source_cluster="cluster01"}'
+        values: '1x29'
+      - series: 'kube_pod_status_unschedulable{namespace="internal-services", pod="pipeline-manager-1", source_cluster="cluster01"}'
+        values: '0x29'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PodNotReady
+        exp_alerts: []
+
+  # Other pods in internal-services stay on the generic alert.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase:excluding_jobs{pod="signing-pod-abc", namespace="internal-services", phase="Pending", source_cluster="cluster01"}'
+        values: '1x29'
+      - series: 'kube_pod_status_unschedulable{namespace="internal-services", pod="signing-pod-abc", source_cluster="cluster01"}'
+        values: '0x29'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PodNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: internal-services
+              pod: signing-pod-abc
+              phase: Pending
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                Pod signing-pod-abc is not ready
+              description: >-
+                Pod signing-pod-abc in namespace internal-services on cluster cluster01 is
+                not ready for more than 30 minutes.
+              alert_routing_key: internal-services
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-PodNotReady.md
+
+  # Running with Ready false is not in the dedicated alert, so it still fires here.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase:excluding_jobs{pod="controller-manager-aaa", namespace="internal-services", phase="Running", source_cluster="cluster01"}'
+        values: '1x29'
+      - series: 'kube_pod_status_unschedulable{namespace="internal-services", pod="controller-manager-aaa", source_cluster="cluster01"}'
+        values: '0x29'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PodNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: internal-services
+              pod: controller-manager-aaa
+              phase: Running
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                Pod controller-manager-aaa is not ready
+              description: >-
+                Pod controller-manager-aaa in namespace internal-services on cluster cluster01 is
+                not ready for more than 30 minutes.
+              alert_routing_key: internal-services
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-PodNotReady.md
+
+  # The same pod name outside internal-services is still the generic alert.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase:excluding_jobs{pod="controller-manager-aaa", namespace="release-service", phase="Pending", source_cluster="cluster01"}'
+        values: '1x29'
+      - series: 'kube_pod_status_unschedulable{namespace="release-service", pod="controller-manager-aaa", source_cluster="cluster01"}'
+        values: '0x29'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PodNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: release-service
+              pod: controller-manager-aaa
+              phase: Pending
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                Pod controller-manager-aaa is not ready
+              description: >-
+                Pod controller-manager-aaa in namespace release-service on cluster cluster01 is
+                not ready for more than 30 minutes.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-PodNotReady.md
