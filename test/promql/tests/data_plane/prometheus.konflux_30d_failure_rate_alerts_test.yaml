@@ -196,3 +196,95 @@ tests:
       - eval_time: 10560m
         alertname: KonfluxReleaseFailureRateSpike
         exp_alerts: []
+
+  # FBC: 50% of push builds fail in 2 tenants, 72 non-cancelled builds per 6h, fires.
+  # Cancelled runs are large on purpose: they must stay out of both sides of the ratio.
+  # Increments are dyadic so the ratio is exactly 0.5 in float64.
+  - interval: 5m
+    input_series:
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Succeeded"}'
+        values: '0+0.5x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Failed"}'
+        values: '0+0.25x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-b", build_type="fbc-builds", reason="PipelineRunTimeout"}'
+        values: '0+0.25x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Cancelled"}'
+        values: '0+4x96'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: KonfluxFbcBuildFailureRateHigh
+        exp_alerts: []
+      - eval_time: 8h
+        alertname: KonfluxFbcBuildFailureRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: "false"
+              component: konflux-build
+              source_cluster: cluster-1
+            exp_annotations:
+              summary: "High FBC build failure rate in cluster cluster-1"
+              description: "50% of FBC builds triggered by a push event on cluster cluster-1 failed over the last 6 hours (cancelled runs excluded, at least 20 builds, failures in at least 2 tenants), above the 30% threshold. Check the failure reasons per tenant in konflux_build_completed_total."
+              team: konflux-spre
+              alert_routing_key: "<!subteam^S06V06A36F5>"
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxFailureRateAlerts.md
+
+  # FBC: 25% failing is below the 30% threshold and does not fire.
+  # Completed (Tekton skipped tasks) counts as success, like Succeeded.
+  - interval: 5m
+    input_series:
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Succeeded"}'
+        values: '0+0.5x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-b", build_type="fbc-builds", reason="Completed"}'
+        values: '0+0.25x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Failed"}'
+        values: '0+0.125x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-b", build_type="fbc-builds", reason="Failed"}'
+        values: '0+0.125x96'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: KonfluxFbcBuildFailureRateHigh
+        exp_alerts: []
+
+  # FBC: 50% failing in 2 tenants, but only 18 non-cancelled builds per 6h (under 20), does not fire.
+  - interval: 5m
+    input_series:
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Succeeded"}'
+        values: '0+0.125x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Failed"}'
+        values: '0+0.0625x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-b", build_type="fbc-builds", reason="Failed"}'
+        values: '0+0.0625x96'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: KonfluxFbcBuildFailureRateHigh
+        exp_alerts: []
+
+  # FBC: only cancelled runs besides successes, in 2 tenants, does not fire.
+  # Cancelled is not a failure, so the failure rate is 0.
+  - interval: 5m
+    input_series:
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Succeeded"}'
+        values: '0+0.5x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Cancelled"}'
+        values: '0+1x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-b", build_type="fbc-builds", reason="Cancelled"}'
+        values: '0+1x96'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: KonfluxFbcBuildFailureRateHigh
+        exp_alerts: []
+
+  # FBC: 50% failing, but every failure comes from one tenant, does not fire.
+  - interval: 5m
+    input_series:
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Succeeded"}'
+        values: '0+0.25x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-b", build_type="fbc-builds", reason="Succeeded"}'
+        values: '0+0.25x96'
+      - series: 'konflux_build_completed_total{source_cluster="cluster-1", exported_namespace="tenant-a", build_type="fbc-builds", reason="Failed"}'
+        values: '0+0.5x96'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: KonfluxFbcBuildFailureRateHigh
+        exp_alerts: []

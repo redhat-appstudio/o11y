@@ -98,3 +98,51 @@ spec:
         team: konflux-spre
         alert_routing_key: "<!subteam^S09N535GS4E> <!subteam^S06V06A36F5>"
         runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxFailureRateAlerts.md
+
+    # FBC builds triggered by a push event that fail, per cluster, over 6 hours.
+    # Source: kaexporter konflux_build_completed_total, which only counts FBC push builds
+    # (konflux/o11y/images!74). Pre-merge builds are not in the counter: they measure the
+    # change under review, not the platform.
+    # Failure = any reason except Succeeded, Completed and Cancelled. Cancelled is left out of
+    # both sides of the ratio, as in PipelineRunFailureRateElevation: superseded or stopped
+    # runs are not failures.
+    # Why 6h and >= 20: FBC push volume is low (30 days to 2026-12-17: stone-prod-p02 ~51 per
+    # 6h, stone-prd-rh01 ~29, kflux-prd-rh03 ~9, the rest close to 0). A shorter window would
+    # hold a handful of builds. The guard sits in the denominator, so below 20 builds the
+    # cluster drops out of the ratio (same pattern as the integration and release rules above).
+    # Why 30%: the 30-day baseline without Cancelled is 4.4% (p02), 11.1% (rh01) and 5.0%
+    # (rh03). 30% is close to three times the highest one.
+    # The second condition needs failures in at least 2 tenants. On stone-prod-p02 one tenant
+    # runs 57% of FBC push builds, so its own problem would otherwise look like a cluster
+    # problem. A "top tenant has less than half of the failures" rule (as in the release
+    # alert) would hide a real outage there: if every build fails, that tenant has 57% of them.
+    # '> 0.5' instead of '>= 1' because increase() extrapolates a single failure to a
+    # fractional value near the window edges.
+    - alert: KonfluxFbcBuildFailureRateHigh
+      expr: |
+        (
+          sum by (source_cluster) (increase(konflux_build_completed_total{build_type="fbc-builds", reason!~"Succeeded|Completed|Cancelled"}[6h]))
+          / on (source_cluster)
+          (sum by (source_cluster) (increase(konflux_build_completed_total{build_type="fbc-builds", reason!="Cancelled"}[6h])) >= 20)
+        ) > 0.3
+        and on (source_cluster)
+        (
+          count by (source_cluster) (
+            sum by (source_cluster, exported_namespace) (increase(konflux_build_completed_total{build_type="fbc-builds", reason!~"Succeeded|Completed|Cancelled"}[6h])) > 0.5
+          ) >= 2
+        )
+      for: 30m
+      labels:
+        severity: warning
+        slo: "false"
+        component: konflux-build
+      annotations:
+        summary: >-
+          High FBC build failure rate in cluster {{ $labels.source_cluster }}
+        description: >-
+          {{ $value | humanizePercentage }} of FBC builds triggered by a push event on cluster {{ $labels.source_cluster }}
+          failed over the last 6 hours (cancelled runs excluded, at least 20 builds, failures in at least 2 tenants),
+          above the 30% threshold. Check the failure reasons per tenant in konflux_build_completed_total.
+        team: konflux-spre
+        alert_routing_key: "<!subteam^S06V06A36F5>"
+        runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/sre/03-alert-rules/alert-rule-KonfluxFailureRateAlerts.md
