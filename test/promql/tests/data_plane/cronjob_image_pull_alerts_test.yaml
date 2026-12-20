@@ -1,0 +1,308 @@
+evaluation_interval: 1m
+
+rule_files:
+  - prometheus.cronjob_image_pull_alerts.yaml
+
+tests:
+  # 1. CronJob pod stuck in ImagePullBackOff for 15+ minutes — should alert
+  - name: CleanupCronJobImagePullBackOff
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-timed-out-pipelineruns-internal-requests-123-abc", container="ir-cleanup", reason="ImagePullBackOff", source_cluster="kflux-c-prd-i01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-timed-out-pipelineruns-internal-requests-123-abc", owner_kind="Job", owner_name="cleanup-timed-out-pipelineruns-internal-requests-123", source_cluster="kflux-c-prd-i01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: release-service
+              pod: cleanup-timed-out-pipelineruns-internal-requests-123-abc
+              container: ir-cleanup
+              source_cluster: kflux-c-prd-i01
+            exp_annotations:
+              summary: >-
+                CronJob pod cleanup-timed-out-pipelineruns-internal-requests-123-abc stuck in image pull failure
+              description: >-
+                Pod cleanup-timed-out-pipelineruns-internal-requests-123-abc in namespace release-service on
+                cluster kflux-c-prd-i01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
+
+  # 2. ErrImagePull variant — should also alert
+  - name: CronJobErrImagePull
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-123-xyz", container="ir-cleanup", reason="ErrImagePull", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-123-xyz", owner_kind="Job", owner_name="cleanup-123", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: release-service
+              pod: cleanup-123-xyz
+              container: ir-cleanup
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                CronJob pod cleanup-123-xyz stuck in image pull failure
+              description: >-
+                Pod cleanup-123-xyz in namespace release-service on
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
+
+  # 3. Transient failure — resolves before 15m hold, should NOT alert
+  - name: TransientImagePullResolves
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-456-abc", container="ir-cleanup", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '1x10 0x10'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-456-abc", owner_kind="Job", owner_name="cleanup-456", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 4. Non-Job pod (Deployment-owned) in ImagePullBackOff — should NOT alert
+  - name: DeploymentPodExcluded
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="controller-manager-abc123", container="manager", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="release-service", pod="controller-manager-abc123", owner_kind="ReplicaSet", owner_name="controller-manager-abc", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 5. Tenant namespace pod — should NOT alert (excluded by namespace regex)
+  - name: TenantNamespaceExcluded
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="rhtap-releng-tenant", pod="user-job-abc", container="build", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="rhtap-releng-tenant", pod="user-job-abc", owner_kind="Job", owner_name="user-job", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 6. CrashLoopBackOff reason — should NOT alert (wrong reason)
+  - name: CrashLoopNotMatched
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-789-abc", container="ir-cleanup", reason="CrashLoopBackOff", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-789-abc", owner_kind="Job", owner_name="cleanup-789", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 7. openshift namespace — should NOT alert (excluded)
+  - name: OpenshiftNamespaceExcluded
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="openshift-pipelines", pod="job-abc", container="step", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="openshift-pipelines", pod="job-abc", owner_kind="Job", owner_name="job", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 8. Job pod without matching waiting_reason — should NOT alert
+  - name: JobPodNoImagePullIssue
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-healthy-abc", owner_kind="Job", owner_name="cleanup-healthy", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 9. Multiple clusters — each alerts independently
+  - name: MultipleClustersAlert
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-c1-abc", container="ir-cleanup", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-c1-abc", owner_kind="Job", owner_name="cleanup-c1", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-c2-xyz", container="ir-cleanup", reason="ImagePullBackOff", source_cluster="cluster02"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-c2-xyz", owner_kind="Job", owner_name="cleanup-c2", source_cluster="cluster02"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: release-service
+              pod: cleanup-c1-abc
+              container: ir-cleanup
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                CronJob pod cleanup-c1-abc stuck in image pull failure
+              description: >-
+                Pod cleanup-c1-abc in namespace release-service on
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: release-service
+              pod: cleanup-c2-xyz
+              container: ir-cleanup
+              source_cluster: cluster02
+            exp_annotations:
+              summary: >-
+                CronJob pod cleanup-c2-xyz stuck in image pull failure
+              description: >-
+                Pod cleanup-c2-xyz in namespace release-service on
+                cluster cluster02 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
+
+  # 10. internal-services namespace — should alert (not excluded)
+  - name: InternalServicesNamespaceAlerts
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="internal-services", pod="some-job-abc", container="worker", reason="ErrImagePull", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="internal-services", pod="some-job-abc", owner_kind="Job", owner_name="some-job", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: internal-services
+              pod: some-job-abc
+              container: worker
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                CronJob pod some-job-abc stuck in image pull failure
+              description: >-
+                Pod some-job-abc in namespace internal-services on
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: internal-services
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
+
+  # 11. Alert resolves after image pull succeeds
+  - name: AlertResolvesAfterRecovery
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-recover-abc", container="ir-cleanup", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '1x20 0x10'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-recover-abc", owner_kind="Job", owner_name="cleanup-recover", source_cluster="cluster01"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: release-service
+              pod: cleanup-recover-abc
+              container: ir-cleanup
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                CronJob pod cleanup-recover-abc stuck in image pull failure
+              description: >-
+                Pod cleanup-recover-abc in namespace release-service on
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
+      # After recovery, the max_over_time 5m window eventually clears
+      - eval_time: 26m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 12. env-suffixed namespace — should NOT alert
+  - name: EnvNamespaceExcluded
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="test-env", pod="job-abc", container="worker", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '1x20'
+      - series: 'kube_pod_owner{namespace="test-env", pod="job-abc", owner_kind="Job", owner_name="job", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts: []
+
+  # 13. Alternating reasons — should still alert (reason is aggregated away)
+  - name: AlternatingReasonsStillAlerts
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-alt-abc", container="ir-cleanup", reason="ErrImagePull", source_cluster="cluster01"}'
+        values: '1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="release-service", pod="cleanup-alt-abc", container="ir-cleanup", reason="ImagePullBackOff", source_cluster="cluster01"}'
+        values: '0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1'
+      - series: 'kube_pod_owner{namespace="release-service", pod="cleanup-alt-abc", owner_kind="Job", owner_name="cleanup-alt", source_cluster="cluster01"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CronJobImagePullFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: 'false'
+              namespace: release-service
+              pod: cleanup-alt-abc
+              container: ir-cleanup
+              source_cluster: cluster01
+            exp_annotations:
+              summary: >-
+                CronJob pod cleanup-alt-abc stuck in image pull failure
+              description: >-
+                Pod cleanup-alt-abc in namespace release-service on
+                cluster cluster01 has been unable to pull
+                its image for more than 15 minutes. If this is a cleanup
+                CronJob, resources may accumulate until the image reference
+                is fixed.
+              alert_routing_key: release-service
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md

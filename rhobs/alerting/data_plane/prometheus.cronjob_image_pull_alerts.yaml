@@ -1,0 +1,38 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rhtap-cronjob-image-pull-alerting-rules
+  labels:
+    tenant: rhtap
+spec:
+  groups:
+  - name: cronjob_image_pull_alerts
+    interval: 1m
+    rules:
+    - alert: CronJobImagePullFailure
+      expr: |
+        max by (namespace, pod, container, source_cluster) (
+          max_over_time(
+            kube_pod_container_status_waiting_reason{
+              reason=~"ImagePullBackOff|ErrImagePull",
+              namespace!~"(.*-tenant|.*-env|openshift-.*|kube-.*|default)"
+            }[5m]
+          )
+        ) >= 1
+        and on (namespace, pod, source_cluster)
+        kube_pod_owner{owner_kind="Job"} == 1
+      for: 15m
+      labels:
+        severity: warning
+        slo: 'false'
+      annotations:
+        summary: >-
+          CronJob pod {{ $labels.pod }} stuck in image pull failure
+        description: >-
+          Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} on
+          cluster {{ $labels.source_cluster }} has been unable to pull
+          its image for more than 15 minutes. If this is a cleanup
+          CronJob, resources may accumulate until the image reference
+          is fixed.
+        alert_routing_key: '{{ $labels.namespace }}'
+        runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/alerting/alert-rules/alert-rule-imagePullBackOff.md
