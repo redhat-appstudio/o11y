@@ -60,7 +60,7 @@ spec:
         expr: |
           multicluster_probe_up{
             check="probe-multicluster",
-            service!~".*-vpn|.*static-host|.*pwvs|.*-ssh|quay|api-server|openshift-ui|konflux-ui"
+            service!~".*-vpn|.*static-host|.*pwvs|.*-ssh|quay|api-server|openshift-ui|konflux-ui|roks-api-.*"
           } != 1
         for: 40m
         labels:
@@ -186,3 +186,20 @@ spec:
              Probe alert for SSH target {{ $labels.target }} on cluster {{ $labels.source_cluster }}.
           alert_routing_key: spreandinfra
           runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/ssh_probe_alerts.md
+
+      - alert: RoksApiProbeAlert
+        expr: |
+          konflux_up{check="probe", service=~"roks-api-.*"} != 1
+        for: 25m
+        labels:
+          severity: critical
+          slo: "true"
+        annotations:
+          html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L190
+          summary: >-
+             ROKS API probe alert {{ $labels.job }} ({{ $labels.instance }}) on {{ $labels.source_cluster }}.
+          description: >-
+             Probe {{ $labels.job }} on {{ $labels.source_cluster }} has reported {{ $labels.instance }} as unhealthy for the last 25 minutes.
+          dashboard_url: https://grafana.app-sre.devshift.net/d/er4ndj1yq8upcf/konflux-probes
+          alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
+          runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/exporters/blackbox/probe-alerts.md#roks-api-probes
