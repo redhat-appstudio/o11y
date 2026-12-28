@@ -4,6 +4,7 @@ rule_files:
   - image_controller_availability_recording_rules.yaml
 
 tests:
+  # healthy: available == spec
   - name: ImageControllerAvailabilityAllUpTest
     interval: 1m
     input_series:
@@ -16,9 +17,10 @@ tests:
       - expr: konflux_up
         eval_time: 5m
         exp_samples:
-          - labels: konflux_up{service='d1', check='replicas-available', namespace='image-controller', deployment='d1'}
+          - labels: konflux_up{service='image-controller', check='replicas-available', namespace='image-controller', deployment='d1'}
             value: 1
 
+  # unavailable: available < spec
   - name: ImageControllerAvailabilitySomeUpTest
     interval: 1m
     input_series:
@@ -31,9 +33,10 @@ tests:
       - expr: konflux_up
         eval_time: 5m
         exp_samples:
-          - labels: konflux_up{service='d1', check='replicas-available', namespace='image-controller', deployment='d1'}
+          - labels: konflux_up{service='image-controller', check='replicas-available', namespace='image-controller', deployment='d1'}
             value: 0
 
+  # the service label stays canonical across clusters and deployments
   - name: ImageControllerAvailabilityMultipleDeploymentsTest
     interval: 1m
     input_series:
@@ -49,7 +52,7 @@ tests:
       - series: "kube_deployment_spec_replicas{namespace='image-controller', deployment='d1', source_cluster='c2'}"
         values: "1 1 1 1 1"
 
-      # should be up (another deployment from c1)
+      # should be up (another deployment from c1, available above spec)
       - series: "kube_deployment_status_replicas_available{namespace='image-controller', deployment='d2', source_cluster='c1'}"
         values: "2 2 2 2 2"
       - series: "kube_deployment_spec_replicas{namespace='image-controller', deployment='d2', source_cluster='c1'}"
@@ -58,13 +61,14 @@ tests:
       - expr: konflux_up
         eval_time: 5m
         exp_samples:
-          - labels: konflux_up{service='d1', check='replicas-available', namespace='image-controller', deployment='d1', source_cluster='c1'}
+          - labels: konflux_up{service='image-controller', check='replicas-available', namespace='image-controller', deployment='d1', source_cluster='c1'}
             value: 1
-          - labels: konflux_up{service='d1', check='replicas-available', namespace='image-controller', deployment='d1', source_cluster='c2'}
+          - labels: konflux_up{service='image-controller', check='replicas-available', namespace='image-controller', deployment='d1', source_cluster='c2'}
             value: 0
-          - labels: konflux_up{service='d2', check='replicas-available', namespace='image-controller', deployment='d2', source_cluster='c1'}
+          - labels: konflux_up{service='image-controller', check='replicas-available', namespace='image-controller', deployment='d2', source_cluster='c1'}
             value: 1
 
+  # missing input series: another namespace only, nothing recorded
   - name: ImageControllerAbsent
     interval: 1m
     input_series:
@@ -72,6 +76,18 @@ tests:
         values: "1 1 1 1 1"
       - series: "kube_deployment_spec_replicas{namespace='another-controller', deployment='d1'}"
         values: "1 1 1 1 1"
+
+    promql_expr_test:
+      - expr: konflux_up
+        eval_time: 5m
+        exp_samples: []
+
+  # missing input series: spec_replicas absent, so the division has no match
+  - name: ImageControllerSpecReplicasAbsent
+    interval: 1m
+    input_series:
+      - series: "kube_deployment_status_replicas_available{namespace='image-controller', deployment='d1'}"
+        values: "3 3 3 3 3"
 
     promql_expr_test:
       - expr: konflux_up

@@ -5,6 +5,19 @@ rule_files:
   - prometheus.image_controller_alerts.yaml
 
 tests:
+# healthy on every cluster: the alert stays silent
+- interval: 1m
+  input_series:
+    - series: 'konflux_up{namespace="image-controller", check="replicas-available", service="image-controller", source_cluster="c1"}'
+      values: '1 1 1 1 1 1 1'
+    - series: 'konflux_up{namespace="image-controller", check="replicas-available", service="image-controller", source_cluster="c2"}'
+      values: '1 1 1 1 1 1 1'
+
+  alert_rule_test:
+    - eval_time: 6m
+      alertname: ImageControllerDown
+      exp_alerts: []
+
 # replica count = 0
 - interval: 1m
   input_series:
@@ -14,6 +27,10 @@ tests:
       values: '1 1 1 1 1'
 
   alert_rule_test:
+    # still pending before the 5m "for" window closes
+    - eval_time: 4m
+      alertname: ImageControllerDown
+      exp_alerts: []
     - eval_time: 5m
       alertname: ImageControllerDown
       exp_alerts:
