@@ -405,3 +405,130 @@ tests:
       - eval_time: 55m
         alertname: MultiClusterProbeAlert
         exp_alerts: []
+
+  # RoksApiProbeAlert: healthy roks-api probes stay silent.
+  - interval: 1m
+    input_series:
+      - series: konflux_up{job="roks-api-dns",instance="cluster01-iad2",source_cluster="cluster01",check="probe",service="roks-api-dns"}
+        values: 1x60
+      - series: konflux_up{job="roks-api-https",instance="cluster01-api",source_cluster="cluster01",check="probe",service="roks-api-https"}
+        values: 1x60
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RoksApiProbeAlert
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: RoksApiProbeAlert
+        exp_alerts: []
+
+  # RoksApiProbeAlert: roks-api-dns fails on one cluster from 15m. Pending until the
+  # 25m hold ends, firing at 40m. Each roks-api instance exists in one cluster
+  # only, so its multicluster_probe_up drops to 0 too: ProbeAlert stays silent
+  # and MultiClusterProbeAlert is excluded, also after its own 40m hold.
+  - interval: 1m
+    input_series:
+      - series: konflux_up{job="roks-api-dns",instance="cluster01-iad2",source_cluster="cluster01",check="probe",service="roks-api-dns"}
+        values: 1x14 0x50
+      - series: multicluster_probe_up{instance="cluster01-iad2",job="roks-api-dns",check="probe-multicluster",service="roks-api-dns"}
+        values: 1x14 0x50
+    promql_expr_test:
+      - expr: ALERTS{alertname="RoksApiProbeAlert"}
+        eval_time: 39m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RoksApiProbeAlert", alertstate="pending", severity="critical", slo="true", job="roks-api-dns", instance="cluster01-iad2", source_cluster="cluster01", check="probe", service="roks-api-dns"}'
+            value: 1
+      - expr: ALERTS{alertname="RoksApiProbeAlert"}
+        eval_time: 40m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RoksApiProbeAlert", alertstate="firing", severity="critical", slo="true", job="roks-api-dns", instance="cluster01-iad2", source_cluster="cluster01", check="probe", service="roks-api-dns"}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 39m
+        alertname: RoksApiProbeAlert
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: RoksApiProbeAlert
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: "true"
+              job: roks-api-dns
+              instance: cluster01-iad2
+              source_cluster: cluster01
+              check: probe
+              service: roks-api-dns
+            exp_annotations:
+              html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L190
+              summary: ROKS API probe alert roks-api-dns (cluster01-iad2) on cluster01.
+              description: 'Probe roks-api-dns on cluster01 has reported cluster01-iad2 as unhealthy for the last 25 minutes.'
+              dashboard_url: https://grafana.app-sre.devshift.net/d/er4ndj1yq8upcf/konflux-probes
+              alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/exporters/blackbox/probe-alerts.md#roks-api-probes
+      - eval_time: 40m
+        alertname: ProbeAlert
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: MultiClusterProbeAlert
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: ProbeAlert
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: MultiClusterProbeAlert
+        exp_alerts: []
+
+  # RoksApiProbeAlert: roks-api-https fails on one cluster from 15m. Pending until the
+  # 25m hold ends, firing at 40m. Each roks-api instance exists in one cluster
+  # only, so its multicluster_probe_up drops to 0 too: ProbeAlert stays silent
+  # and MultiClusterProbeAlert is excluded, also after its own 40m hold.
+  - interval: 1m
+    input_series:
+      - series: konflux_up{job="roks-api-https",instance="cluster01-api",source_cluster="cluster01",check="probe",service="roks-api-https"}
+        values: 1x14 0x50
+      - series: multicluster_probe_up{instance="cluster01-api",job="roks-api-https",check="probe-multicluster",service="roks-api-https"}
+        values: 1x14 0x50
+    promql_expr_test:
+      - expr: ALERTS{alertname="RoksApiProbeAlert"}
+        eval_time: 39m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RoksApiProbeAlert", alertstate="pending", severity="critical", slo="true", job="roks-api-https", instance="cluster01-api", source_cluster="cluster01", check="probe", service="roks-api-https"}'
+            value: 1
+      - expr: ALERTS{alertname="RoksApiProbeAlert"}
+        eval_time: 40m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RoksApiProbeAlert", alertstate="firing", severity="critical", slo="true", job="roks-api-https", instance="cluster01-api", source_cluster="cluster01", check="probe", service="roks-api-https"}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 39m
+        alertname: RoksApiProbeAlert
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: RoksApiProbeAlert
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: "true"
+              job: roks-api-https
+              instance: cluster01-api
+              source_cluster: cluster01
+              check: probe
+              service: roks-api-https
+            exp_annotations:
+              html_url: https://github.com/redhat-appstudio/o11y/blob/main/rhobs/alerting/data_plane/prometheus.probe_alerts.yaml#L190
+              summary: ROKS API probe alert roks-api-https (cluster01-api) on cluster01.
+              description: 'Probe roks-api-https on cluster01 has reported cluster01-api as unhealthy for the last 25 minutes.'
+              dashboard_url: https://grafana.app-sre.devshift.net/d/er4ndj1yq8upcf/konflux-probes
+              alert_team_handle: '<!subteam^S0C4VKLC9KP> <!subteam^S05Q1P4Q2TG>'
+              runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/o11y/exporters/blackbox/probe-alerts.md#roks-api-probes
+      - eval_time: 40m
+        alertname: ProbeAlert
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: MultiClusterProbeAlert
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: ProbeAlert
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: MultiClusterProbeAlert
+        exp_alerts: []

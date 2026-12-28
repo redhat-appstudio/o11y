@@ -154,3 +154,32 @@ tests:
       - expr: multicluster_probe_up
         eval_time: 20m
         exp_samples: []
+
+  # A multi-source probe that loses series: the ratio is computed from the
+  # inputs that remain. At 10m all five sources report and 4/5 = 0.8 is healthy.
+  # Two healthy sources stop reporting after 14m; at 30m their samples are
+  # outside the 5m lookback, so the ratio is 2/3 and the probe is unhealthy.
+  - name: ProbesMulticlusterProbeLostSeriesTest
+    interval: 1m
+    input_series:
+      - series: konflux_up{job="web-server",service="web-server",instance="instance01",target="target01",source_cluster="cluster01",check="probe"}
+        values: 1x40
+      - series: konflux_up{job="web-server",service="web-server",instance="instance01",target="target01",source_cluster="cluster02",check="probe"}
+        values: 1x40
+      - series: konflux_up{job="web-server",service="web-server",instance="instance01",target="target01",source_cluster="cluster03",check="probe"}
+        values: 0x40
+      - series: konflux_up{job="web-server",service="web-server",instance="instance01",target="target01",source_cluster="cluster04",check="probe"}
+        values: 1x14 _x26
+      - series: konflux_up{job="web-server",service="web-server",instance="instance01",target="target01",source_cluster="cluster05",check="probe"}
+        values: 1x14 _x26
+    promql_expr_test:
+      - expr: multicluster_probe_up
+        eval_time: 10m
+        exp_samples:
+          - labels: 'multicluster_probe_up{check="probe-multicluster", instance="instance01", job="web-server", service="web-server"}'
+            value: 1
+      - expr: multicluster_probe_up
+        eval_time: 30m
+        exp_samples:
+          - labels: 'multicluster_probe_up{check="probe-multicluster", instance="instance01", job="web-server", service="web-server"}'
+            value: 0
