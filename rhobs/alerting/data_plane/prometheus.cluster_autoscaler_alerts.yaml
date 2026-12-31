@@ -23,22 +23,33 @@ spec:
           # cluster also reports unremovable nodes (reason NotUnderutilized),
           # and a cluster that is still scaling down is working as intended.
           #
-          # `reason` is the autoscaler's UnremovableReason. Builds emit either
-          # the enum ordinal or its name, so match both:
-          #   12 = NoPlaceToMovePods, 13 = BlockedByPod
+          # `reason` is the autoscaler's UnremovableReason. OCP 4.19-4.21 emit the
+          # enum ordinal (14 = NoPlaceToMovePods, 15 = BlockedByPod); 4.22+ emit
+          # the name. On 4.19+ ordinals 12/13 are benign reasons, so they are not
+          # matched. ponytail: OCP <= 4.18 (12/13 there) is not covered;
+          # ClusterIdleWorkerNodes catches that symptom regardless of version.
+          #
+          # The unremovable gauge is never reset by the autoscaler, so a past
+          # spike can stay frozen until the pod restarts. Requiring the count to
+          # be <= the cluster's real node count drops those stale values.
+          # ponytail: a stale value below the node count still passes; federate
+          # cluster_autoscaler_unneeded_nodes_count if that turns out noisy.
           # ponytail: flat threshold of 5 nodes. Worker pools idle at ~2 nodes and
           # peak at 10-30, so 5 sits above the quiet baseline. Raise it if
           # min_replicas goes above ~5.
           expr: |
-            sum by (source_cluster) (
-              cluster_autoscaler_unremovable_nodes_count{reason=~"12|13|NoPlaceToMovePods|BlockedByPod"}
-            ) > 5
-            and
+            (
+              sum by (source_cluster) (
+                cluster_autoscaler_unremovable_nodes_count{reason=~"14|15|NoPlaceToMovePods|BlockedByPod"}
+              ) > 5
+            )
+            <= on (source_cluster) sum by (source_cluster) (cluster_autoscaler_nodes_count)
+            unless on (source_cluster)
             sum by (source_cluster) (
               increase(cluster_autoscaler_scaled_down_nodes_total[6h])
-            ) == 0
-            and
-            max by (source_cluster) (cluster_autoscaler_unschedulable_pods_count) == 0
+            ) > 0
+            and on (source_cluster)
+            max by (source_cluster) (cluster_autoscaler_unschedulable_pods_count{type="unschedulable"}) == 0
           for: 1h
           labels:
             severity: warning
@@ -57,10 +68,16 @@ spec:
             runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
 
         - alert: ClusterAutoscalerScaleUpFailing
+          # Short window so a single cloud API blip clears before `for` elapses,
+          # and only while pods are actually waiting for the capacity.
+          # ponytail: the counter is uninitialized, so the very first failure
+          # since autoscaler start (0 -> 1) is invisible to increase().
           expr: |
             sum by (source_cluster, reason) (
-              increase(cluster_autoscaler_failed_scale_ups_total[1h])
+              increase(cluster_autoscaler_failed_scale_ups_total[15m])
             ) > 0
+            and on (source_cluster)
+            max by (source_cluster) (cluster_autoscaler_unschedulable_pods_count{type="unschedulable"}) > 0
           for: 15m
           labels:
             severity: high
@@ -71,8 +88,8 @@ spec:
               Cluster autoscaler failed to scale up cluster {{ $labels.source_cluster }}.
             description: >-
               The cluster autoscaler on {{ $labels.source_cluster }} recorded failed scale-up
-              attempts in the last hour (reason: {{ $labels.reason }}). Workloads may stay
-              pending until new nodes can be provisioned.
+              attempts in the last 15 minutes (reason: {{ $labels.reason }}) while pods are
+              pending. Workloads may stay pending until new nodes can be provisioned.
             alert_routing_key: spreandinfra
             team: konflux-infra
             runbook_url: https://gitlab.cee.redhat.com/konflux/docs/sop/-/blob/main/infra/sre/cluster_autoscaler_alerts.md
@@ -105,7 +122,9 @@ spec:
           # happening — whatever the cause (min size too high, MachineSet not
           # autoscaled, scale-down disabled, autoscaler not running at all).
           # Uses node-exporter CPU instead of autoscaler metrics so it also
-          # covers clusters where the autoscaler exports nothing.
+          # covers clusters where the autoscaler exports nothing. Only nodes that
+          # already existed 6h ago count, so rate() over 6h is a real 6h average
+          # and short-lived nodes being rotated in do not add up.
           # ponytail: flat thresholds (10% CPU, 5 nodes). Worker pools idle at ~2
           # nodes, so 5 sits above the quiet baseline; the 6h idle window is what
           # keeps it quiet on a healthy cluster. Keep the node count above the
@@ -115,7 +134,11 @@ spec:
               (
                 100 * avg by (instance, source_cluster) (1 - rate(node_cpu_seconds_total{mode="idle"}[6h]))
                 and on (instance, source_cluster) label_replace(
-                  (kube_node_role{role="worker"} unless on(node, source_cluster) kube_node_role{role="infra"}),
+                  (
+                    kube_node_role{role="worker"}
+                    and on (node, source_cluster) (kube_node_role{role="worker"} offset 6h)
+                    unless on (node, source_cluster) kube_node_role{role=~"infra|master|control-plane"}
+                  ),
                   "instance", "$1", "node", "(.+)"
                 )
               ) < 10
